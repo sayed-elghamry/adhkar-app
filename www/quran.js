@@ -466,8 +466,7 @@ function mountPlayer(getAyahs, nextPage) {
       '<button class="q-btn" id="rcFrom">من آية</button><button class="q-btn" id="rcX">✕</button></div>' +
       '<div class="lb"><span>' + (it ? (it.bsm ? 'البسملة' : 'سورة ' + esc(sn.nameAr) + ' · آية ' + AR(it.a.number)) : '') + '</span>' +
       (R() && R().audioDownload && sn ? (dl ? '<span>جارٍ التنزيل ' + AR(recSt.done) + '/' + AR(recSt.total) + ' <button id="rcStop">إيقاف</button></span>'
-        : have >= names.length ? '<span>✓ السورة محفوظة <button id="rcDel">حذف</button></span>'
-        : '<button id="rcDl">⬇ تنزيل سورة ' + esc(sn.nameAr) + '</button>') : '') + '</div>';
+        : '<button id="rcDl">' + (have >= names.length ? '✓ السورة محفوظة' : loc && it && loc.set.has(it.n + '.mp3') ? '✓ محفوظة · ⬇ تنزيل' : '⬇ تنزيل') + '</button>') : '') + '</div>';
     bar.querySelector('#rcPlay').onclick = () => { if (PL.playing) { PL.audio.pause(); PL.playing = false; draw(); } else playAt(PL.i); };
     bar.querySelector('#rcX').onclick = () => { stopAudio(); bar.remove(); hl(null); };
     bar.querySelector('#rcFrom').onclick = () => {
@@ -475,8 +474,7 @@ function mountPlayer(getAyahs, nextPage) {
       el.querySelectorAll('[data-pk]').forEach((d) => d.onclick = () => { el.remove(); const j = PL.list.findIndex((x) => !x.bsm && x.a.key === d.dataset.pk); if (j >= 0) playAt(j); });
     };
     bar.querySelector('#rcSel').onchange = (e) => { Q().rec = e.target.value; ctx.persist(); const was = PL.playing; refreshRec().then(() => { if (was) playAt(PL.i); else draw(); }); };
-    const b1 = bar.querySelector('#rcDl'); if (b1) b1.onclick = () => { R().audioDownload({ folder: f, names }).then((st) => { recSt = st; draw(); poll(); }).catch(() => {}); };
-    const b2 = bar.querySelector('#rcDel'); if (b2) b2.onclick = () => { if (confirm('حذف تلاوة سورة ' + sn.nameAr + ' من الهاتف؟')) R().audioDelete({ folder: f, names: names.filter((n) => n !== '001001') }).then(() => refreshRec()).then(draw).catch(() => {}); };
+    const b1 = bar.querySelector('#rcDl'); if (b1) b1.onclick = () => dlSheet(it, sn, names, f, draw, poll);
     const b3 = bar.querySelector('#rcStop'); if (b3) b3.onclick = () => R().audioStop().then((st) => { recSt = st; draw(); }).catch(() => {});
   };
   const poll = () => {
@@ -504,6 +502,27 @@ function mountPlayer(getAyahs, nextPage) {
   PL.draw = draw; PL.playAt = playAt;
   refreshRec().then(() => { draw(); if (recSt && recSt.running) poll(); });
   draw();
+}
+// تنزيل للاستماع بدون إنترنت: آية / الصفحة / السورة، مع الحذف
+function dlSheet(it, sn, names, f, draw, poll) {
+  const loc = recFiles[f], has = (n) => !!(loc && loc.set.has(n + '.mp3'));
+  const pageN = [...new Set(PL.list.map((x) => x.n))];
+  const ayN = it ? (it.bsm ? ['001001'] : [it.n]) : [];
+  const opts = [
+    ['ay', '📌 الآية الحالية' + (it && !it.bsm ? ' (' + AR(it.a.number) + ')' : ''), ayN],
+    ['pg', '📄 آيات الصفحة دي (' + AR(PL.list.filter((x) => !x.bsm).length) + ' آية)', pageN],
+    ['sr', '📖 سورة ' + esc(sn.nameAr) + ' كاملة (' + AR(sn.ayahCount) + ' آية)', names]
+  ];
+  const cnt = (l) => l.filter(has).length;
+  const el = sheet('<h3>تنزيل التلاوة على الموبايل</h3><div class="sub" style="margin-bottom:8px">' + esc(rec()[1]) + ' · بعد التنزيل تشتغل من غير إنترنت</div>' +
+    opts.map((o) => { const c = cnt(o[2]), all = o[2].length && c >= o[2].length;
+      return '<div style="display:flex;align-items:center;gap:8px;padding:10px 4px;border-bottom:1px solid var(--line)"><span style="flex:1">' + o[1] + (all ? ' <b style="color:var(--gold)">✓ محفوظة</b>' : '') + '</span>' +
+        (all ? '' : '<button class="pri" data-dl="' + o[0] + '">⬇ تنزيل</button>') + (c ? '<button class="ghost" data-del="' + o[0] + '">حذف</button>' : '') + '</div>'; }).join('') +
+    '<div class="row" style="margin-top:12px"><button class="ghost" id="dlX">إغلاق</button></div>');
+  const get = (k) => opts.find((o) => o[0] === k)[2];
+  el.querySelectorAll('[data-dl]').forEach((b) => b.onclick = () => { el.remove(); const L = get(b.dataset.dl).filter((n) => !has(n)); if (!L.length) return; R().audioDownload({ folder: f, names: L }).then((st) => { recSt = st; draw(); poll(); }).catch(() => {}); });
+  el.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => { if (!confirm('حذف التلاوة المحفوظة دي من الهاتف؟')) return; el.remove(); const L = get(b.dataset.del).filter((n) => n !== '001001' && has(n)); if (!L.length) return; R().audioDelete({ folder: f, names: L }).then(() => refreshRec()).then(draw).catch(() => {}); });
+  el.querySelector('#dlX').onclick = () => el.remove();
 }
 // تلوين الآية الجارية في مصحف المدينة (الشمرلي صور لا نرسم عليها)
 function hl(key) {

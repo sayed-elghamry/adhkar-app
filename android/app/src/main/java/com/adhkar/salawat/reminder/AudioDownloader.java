@@ -17,7 +17,7 @@ import java.util.List;
 public final class AudioDownloader {
     private static volatile Thread worker;
     private static volatile boolean cancel;
-    private static volatile int total, done;
+    private static volatile int total, done, failed;
     private static volatile String folderNow = "";
 
     private AudioDownloader() {}
@@ -44,20 +44,21 @@ public final class AudioDownloader {
         if (pub && !pubOk()) return out;
         String[] n;
         try { n = dir(c, folder, pub).list(); } catch (Exception e) { n = null; }
-        if (n != null) for (String s : n) if (s.endsWith(".mp3")) out.add(s);
+        if (n != null) for (String s : n) if (s.matches("\\d{6}\\.mp3")) out.add(s);
         return out;
     }
 
     public static boolean running() { return worker != null && worker.isAlive(); }
     public static int total() { return total; }
     public static int done() { return done; }
+    public static int failed() { return failed; }
     public static String folder() { return folderNow; }
 
     public static synchronized void start(Context ctx, String folder, List<String> names, boolean pub) {
         if (running()) return;
         final Context c = ctx.getApplicationContext();
         final String f = safe(folder);
-        cancel = false; total = names.size(); done = 0; folderNow = f;
+        cancel = false; total = names.size(); done = 0; failed = 0; folderNow = f;
         worker = new Thread(() -> {
             int fails = 0;
             try { dir(c, f, pub).mkdirs(); } catch (Exception ignored) {}
@@ -72,7 +73,8 @@ public final class AudioDownloader {
                     if (!ok) try { Thread.sleep(1500L * (a + 1)); } catch (InterruptedException ignored) {}
                 }
                 if (ok && pub && pubOk()) try { MediaScannerConnection.scanFile(c, new String[]{out.getAbsolutePath()}, new String[]{"audio/mpeg"}, null); } catch (Exception ignored) {}
-                if (!ok && ++fails > 10) break;
+                if (!ok && !cancel) failed++;
+                if (!ok && ++fails > 10) { failed += Math.max(0, total - done - 1); break; }
                 done++;
             }
         }, "recite-download");
@@ -96,7 +98,8 @@ public final class AudioDownloader {
 
     private static boolean fetch(String url, File out) {
         HttpURLConnection con = null;
-        File tmp = new File(out.getPath() + ".part");
+        // اسم مؤقت بامتداد mp3 لأن فولدر Music في أندرويد 11+ يرفض أي امتداد غير صوتي
+        File tmp = new File(out.getParentFile(), "tmp" + out.getName());
         try {
             con = (HttpURLConnection) new URL(url).openConnection();
             con.setInstanceFollowRedirects(true);
@@ -112,6 +115,7 @@ public final class AudioDownloader {
                 }
             }
             if (tmp.length() < 1000) { tmp.delete(); return false; }
+            if (out.exists()) out.delete();
             return tmp.renameTo(out);
         } catch (Exception e) {
             tmp.delete();

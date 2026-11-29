@@ -247,6 +247,7 @@ public class ReminderPlugin extends Plugin {
         r.put("folder", AudioDownloader.folder());
         r.put("done", AudioDownloader.done());
         r.put("total", AudioDownloader.total());
+        r.put("failed", AudioDownloader.failed());
         call.resolve(r);
     }
 

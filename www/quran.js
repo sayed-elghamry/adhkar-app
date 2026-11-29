@@ -475,7 +475,7 @@ function mountPlayer(getAyahs, nextPage) {
       '<button class="q-btn" id="rcFrom">من آية</button><button class="q-btn" id="rcX">✕</button></div>' +
       '<div class="lb"><span>' + (it ? (it.bsm ? 'البسملة' : 'سورة ' + esc(sn.nameAr) + ' · آية ' + AR(it.a.number)) : '') + '</span>' +
       (R() && R().audioDownload && sn ? (dl ? '<span>جارٍ التنزيل ' + AR(recSt.done) + '/' + AR(recSt.total) + ' <button id="rcStop">إيقاف</button></span>'
-        : '<button id="rcDl">' + (have >= names.length ? '✓ السورة محفوظة' : loc && it && loc.set.has(it.n + '.mp3') ? '✓ محفوظة · ⬇ تنزيل' : '⬇ تنزيل') + '</button>') : '') + '</div>';
+        : (recSt && recSt.failed > 0 && recSt.folder === f ? '<span style="color:#c0392b">⚠ تعذّر تنزيل ' + AR(recSt.failed) + '</span> ' : '') + '<button id="rcDl">' + (have >= names.length ? '✓ السورة محفوظة' : loc && it && loc.set.has(it.n + '.mp3') ? '✓ محفوظة · ⬇ تنزيل' : '⬇ تنزيل') + '</button>') : '') + '</div>';
     bar.querySelector('#rcPlay').onclick = () => { if (PL.playing) { PL.audio.pause(); PL.playing = false; draw(); } else playAt(PL.i); };
     bar.querySelector('#rcX').onclick = () => { stopAudio(); bar.remove(); hl(null); };
     bar.querySelector('#rcFrom').onclick = () => {

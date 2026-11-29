@@ -1,6 +1,9 @@
 package com.adhkar.salawat.reminder;
 
 import android.content.Context;
+import android.media.MediaScannerConnection;
+import android.os.Build;
+import android.os.Environment;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -21,15 +24,26 @@ public final class AudioDownloader {
 
     static String safe(String s) { return s == null ? "" : s.replaceAll("[^A-Za-z0-9_]", ""); }
 
-    public static File dir(Context c, String folder) {
-        File d = new File(new File(c.getFilesDir(), "recite"), safe(folder));
-        if (!d.exists()) d.mkdirs();
+    /** فولدر ظاهر على الموبايل (Music/Quran) متاح من أندرويد 11 بدون أي صلاحيات */
+    public static boolean pubOk() { return Build.VERSION.SDK_INT >= 30; }
+
+    public static File dir(Context c, String folder) { return dir(c, folder, false); }
+
+    public static File dir(Context c, String folder, boolean pub) {
+        File d = pub && pubOk()
+            ? new File(new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "Quran"), safe(folder))
+            : new File(new File(c.getFilesDir(), "recite"), safe(folder));
+        if (!pub && !d.exists()) d.mkdirs();
         return d;
     }
 
-    public static List<String> files(Context c, String folder) {
+    public static List<String> files(Context c, String folder) { return files(c, folder, false); }
+
+    public static List<String> files(Context c, String folder, boolean pub) {
         List<String> out = new ArrayList<>();
-        String[] n = dir(c, folder).list();
+        if (pub && !pubOk()) return out;
+        String[] n;
+        try { n = dir(c, folder, pub).list(); } catch (Exception e) { n = null; }
         if (n != null) for (String s : n) if (s.endsWith(".mp3")) out.add(s);
         return out;
     }
@@ -39,23 +53,25 @@ public final class AudioDownloader {
     public static int done() { return done; }
     public static String folder() { return folderNow; }
 
-    public static synchronized void start(Context ctx, String folder, List<String> names) {
+    public static synchronized void start(Context ctx, String folder, List<String> names, boolean pub) {
         if (running()) return;
         final Context c = ctx.getApplicationContext();
         final String f = safe(folder);
         cancel = false; total = names.size(); done = 0; folderNow = f;
         worker = new Thread(() -> {
             int fails = 0;
+            try { dir(c, f, pub).mkdirs(); } catch (Exception ignored) {}
             for (String n : names) {
                 if (cancel) break;
                 String nm = n.replaceAll("[^0-9]", "");
                 if (nm.length() != 6) { done++; continue; }
-                File out = new File(dir(c, f), nm + ".mp3");
+                File out = new File(dir(c, f, pub), nm + ".mp3");
                 boolean ok = out.exists() && out.length() > 1000;
                 for (int a = 0; a < 3 && !ok && !cancel; a++) {
                     ok = fetch("https://everyayah.com/data/" + f + "/" + nm + ".mp3", out);
                     if (!ok) try { Thread.sleep(1500L * (a + 1)); } catch (InterruptedException ignored) {}
                 }
+                if (ok && pub && pubOk()) try { MediaScannerConnection.scanFile(c, new String[]{out.getAbsolutePath()}, new String[]{"audio/mpeg"}, null); } catch (Exception ignored) {}
                 if (!ok && ++fails > 10) break;
                 done++;
             }
@@ -65,14 +81,17 @@ public final class AudioDownloader {
 
     public static void stop() { cancel = true; }
 
-    public static void delete(Context c, String folder, List<String> names) {
-        File d = dir(c, folder);
+    public static void delete(Context c, String folder, List<String> names, boolean pub) {
+        if (pub && !pubOk()) return;
+        File d = dir(c, folder, pub);
         if (names == null || names.isEmpty()) {
             File[] fs = d.listFiles();
             if (fs != null) for (File x : fs) x.delete();
             return;
         }
-        for (String n : names) new File(d, n.replaceAll("[^0-9]", "") + ".mp3").delete();
+        List<String> gone = new ArrayList<>();
+        for (String n : names) { File x = new File(d, n.replaceAll("[^0-9]", "") + ".mp3"); if (x.delete()) gone.add(x.getAbsolutePath()); }
+        if (pub && !gone.isEmpty()) try { MediaScannerConnection.scanFile(c, gone.toArray(new String[0]), null, null); } catch (Exception ignored) {}
     }
 
     private static boolean fetch(String url, File out) {

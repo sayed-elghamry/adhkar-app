@@ -423,13 +423,22 @@ let recSt = null;
 function refreshRec() {
   const f = rec()[2];
   if (!R() || !R().audioStatus) return Promise.resolve();
-  return R().audioStatus({ folder: f }).then((st) => { recSt = st; recFiles[f] = { dir: st.dir, set: new Set(st.files || []) }; }).catch(() => {});
+  return R().audioStatus({ folder: f }).then((st) => {
+    recSt = st; recPubOk = !!st.pubOk;
+    const iset = new Set(st.files || []), pset = new Set(st.pfiles || []);
+    recFiles[f] = { dir: st.dir, pdir: st.pdir, iset, pset, set: new Set([...iset, ...pset]) };
+  }).catch(() => {});
 }
-function ayUrl(name) {
-  const f = rec()[2], loc = recFiles[f];
-  if (loc && loc.set.has(name + '.mp3') && window.Capacitor && window.Capacitor.convertFileSrc) return window.Capacitor.convertFileSrc(loc.dir + '/' + name + '.mp3');
-  return 'https://everyayah.com/data/' + f + '/' + name + '.mp3';
+let recPubOk = false;
+const recPub = () => !!(Q().recPub && recPubOk);
+function ayLocal(name) {
+  const f = rec()[2], loc = recFiles[f], fn = name + '.mp3';
+  if (!loc || !(window.Capacitor && window.Capacitor.convertFileSrc)) return null;
+  const d = loc.pset.has(fn) ? loc.pdir : loc.iset.has(fn) ? loc.dir : null;
+  return d ? window.Capacitor.convertFileSrc(d + '/' + fn) : null;
 }
+function ayUrl(name) { return ayLocal(name) || ayStream(name); }
+function ayStream(name) { return 'https://everyayah.com/data/' + rec()[2] + '/' + name + '.mp3'; }
 // قائمة التشغيل لصفحة: البسملة قبل أول كل سورة (عدا الفاتحة والتوبة)
 function playlist(ayahs) {
   const out = [];
@@ -492,7 +501,11 @@ function mountPlayer(getAyahs, nextPage) {
         if (PL.i + 1 < PL.list.length) playAt(PL.i + 1);
         else { PL.playing = false; PL.cont = true; nextPage(); }
       };
-      PL.audio.onerror = () => { PL.playing = false; const b = document.getElementById('rcBar'); if (b) { const l = b.querySelector('.lb span'); if (l) l.textContent = 'تعذّر التشغيل، تأكد من الإنترنت'; b.querySelector('#rcPlay').textContent = '▶'; } };
+      PL.audio.onerror = () => {
+        // لو الملف المحفوظ اتمسح أو مش متاح، نشغّل من النت
+        const it0 = PL.list[PL.i];
+        if (it0 && PL.audio.src.indexOf('everyayah.com') < 0) { PL.audio.src = ayStream(it0.n); PL.audio.play().then(() => { PL.playing = true; PL.draw && PL.draw(); }).catch(() => {}); return; }
+        PL.playing = false; const b = document.getElementById('rcBar'); if (b) { const l = b.querySelector('.lb span'); if (l) l.textContent = 'تعذّر التشغيل، تأكد من الإنترنت'; b.querySelector('#rcPlay').textContent = '▶'; } };
     }
     PL.i = i; const it = PL.list[i]; if (!it) return;
     hl(it.bsm ? null : it.a.key);
@@ -514,14 +527,20 @@ function dlSheet(it, sn, names, f, draw, poll) {
     ['sr', '📖 سورة ' + esc(sn.nameAr) + ' كاملة (' + AR(sn.ayahCount) + ' آية)', names]
   ];
   const cnt = (l) => l.filter(has).length;
-  const el = sheet('<h3>تنزيل التلاوة على الموبايل</h3><div class="sub" style="margin-bottom:8px">' + esc(rec()[1]) + ' · بعد التنزيل تشتغل من غير إنترنت</div>' +
+  const where = recPubOk ? '<div class="sub" style="margin:4px 0 2px">مكان الحفظ:</div><div class="row" style="gap:6px;justify-content:flex-start;flex-wrap:wrap;margin-bottom:6px">' +
+      '<button class="' + (recPub() ? 'ghost' : 'pri') + '" data-loc="0">📱 جوه التطبيق</button><button class="' + (recPub() ? 'pri' : 'ghost') + '" data-loc="1">📂 فولدر على الموبايل</button></div>' +
+      '<div class="sub" style="margin-bottom:8px">' + (recPub() ? 'بتتحفظ في فولدر Music/Quran/' + esc(f) + '، تقدر تشغّلها من أي برنامج صوت، وتفضل موجودة لو مسحت التطبيق.' : 'بتتحفظ جوه التطبيق بس، ومش بتظهر في الملفات، وبتتمسح لو مسحت التطبيق.') + '</div>' : '';
+  const el = sheet('<h3>تنزيل التلاوة على الموبايل</h3><div class="sub" style="margin-bottom:8px">' + esc(rec()[1]) + ' · بعد التنزيل تشتغل من غير إنترنت</div>' + where +
     opts.map((o) => { const c = cnt(o[2]), all = o[2].length && c >= o[2].length;
       return '<div style="display:flex;align-items:center;gap:8px;padding:10px 4px;border-bottom:1px solid var(--line)"><span style="flex:1">' + o[1] + (all ? ' <b style="color:var(--gold)">✓ محفوظة</b>' : '') + '</span>' +
         (all ? '' : '<button class="pri" data-dl="' + o[0] + '">⬇ تنزيل</button>') + (c ? '<button class="ghost" data-del="' + o[0] + '">حذف</button>' : '') + '</div>'; }).join('') +
     '<div class="row" style="margin-top:12px"><button class="ghost" id="dlX">إغلاق</button></div>');
   const get = (k) => opts.find((o) => o[0] === k)[2];
-  el.querySelectorAll('[data-dl]').forEach((b) => b.onclick = () => { el.remove(); const L = get(b.dataset.dl).filter((n) => !has(n)); if (!L.length) return; R().audioDownload({ folder: f, names: L }).then((st) => { recSt = st; draw(); poll(); }).catch(() => {}); });
-  el.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => { if (!confirm('حذف التلاوة المحفوظة دي من الهاتف؟')) return; el.remove(); const L = get(b.dataset.del).filter((n) => n !== '001001' && has(n)); if (!L.length) return; R().audioDelete({ folder: f, names: L }).then(() => refreshRec()).then(draw).catch(() => {}); });
+  el.querySelectorAll('[data-loc]').forEach((b) => b.onclick = () => { Q().recPub = b.dataset.loc === '1'; ctx.persist(); el.remove(); dlSheet(it, sn, names, f, draw, poll); });
+  el.querySelectorAll('[data-dl]').forEach((b) => b.onclick = () => { el.remove(); const L = get(b.dataset.dl).filter((n) => !has(n)); if (!L.length) return; R().audioDownload({ folder: f, names: L, pub: recPub() }).then((st) => { recSt = st; draw(); poll(); }).catch(() => {}); });
+  el.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => { if (!confirm('حذف التلاوة المحفوظة دي من الهاتف؟')) return; el.remove(); const L = get(b.dataset.del).filter((n) => n !== '001001' && has(n)); if (!L.length) return;
+    const Li = L.filter((n) => loc.iset.has(n + '.mp3')), Lp = L.filter((n) => loc.pset.has(n + '.mp3'));
+    Promise.all([Li.length ? R().audioDelete({ folder: f, names: Li, pub: false }) : 0, Lp.length ? R().audioDelete({ folder: f, names: Lp, pub: true }) : 0]).then(() => refreshRec()).then(draw).catch(() => {}); });
   el.querySelector('#dlX').onclick = () => el.remove();
 }
 // تلوين الآية الجارية في مصحف المدينة (الشمرلي صور لا نرسم عليها)

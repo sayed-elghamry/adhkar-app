@@ -236,8 +236,13 @@ public class ReminderPlugin extends Plugin {
     public void audioStatus(PluginCall call) {
         String f = call.getString("folder", "");
         JSObject r = new JSObject();
-        r.put("dir", AudioDownloader.dir(getContext(), f).getAbsolutePath());
-        r.put("files", new com.getcapacitor.JSArray(AudioDownloader.files(getContext(), f)));
+        r.put("dir", AudioDownloader.dir(getContext(), f, false).getAbsolutePath());
+        r.put("files", new com.getcapacitor.JSArray(AudioDownloader.files(getContext(), f, false)));
+        r.put("pubOk", AudioDownloader.pubOk());
+        if (AudioDownloader.pubOk()) {
+            r.put("pdir", AudioDownloader.dir(getContext(), f, true).getAbsolutePath());
+            r.put("pfiles", new com.getcapacitor.JSArray(AudioDownloader.files(getContext(), f, true)));
+        }
         r.put("running", AudioDownloader.running());
         r.put("folder", AudioDownloader.folder());
         r.put("done", AudioDownloader.done());
@@ -247,7 +252,7 @@ public class ReminderPlugin extends Plugin {
 
     @PluginMethod
     public void audioDownload(PluginCall call) {
-        AudioDownloader.start(getContext(), call.getString("folder", ""), strList(call.getArray("names", new com.getcapacitor.JSArray())));
+        AudioDownloader.start(getContext(), call.getString("folder", ""), strList(call.getArray("names", new com.getcapacitor.JSArray())), Boolean.TRUE.equals(call.getBoolean("pub", false)));
         audioStatus(call);
     }
 
@@ -256,7 +261,7 @@ public class ReminderPlugin extends Plugin {
 
     @PluginMethod
     public void audioDelete(PluginCall call) {
-        AudioDownloader.delete(getContext(), call.getString("folder", ""), strList(call.getArray("names", new com.getcapacitor.JSArray())));
+        AudioDownloader.delete(getContext(), call.getString("folder", ""), strList(call.getArray("names", new com.getcapacitor.JSArray())), Boolean.TRUE.equals(call.getBoolean("pub", false)));
         audioStatus(call);
     }
 

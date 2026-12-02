@@ -18,24 +18,90 @@
     ['Qatar', 'قطر'],
     ['MoonsightingCommittee', 'لجنة رؤية الهلال'],
     ['NorthAmerica', 'أمريكا الشمالية (ISNA)'],
-    ['Turkey', 'تركيا']
+    ['Turkey', 'تركيا'],
+    ['Gulf', 'الخليج (البحرين وعُمان)'],
+    ['Morocco', 'المغرب'],
+    ['Singapore', 'ماليزيا وإندونيسيا وسنغافورة'],
+    ['Tehran', 'طهران']
   ];
+  var COUNTRY = { EG: 'مصر', SA: 'السعودية', AE: 'الإمارات', QA: 'قطر', KW: 'الكويت', BH: 'البحرين', OM: 'عُمان', YE: 'اليمن', IQ: 'العراق', JO: 'الأردن', PS: 'فلسطين', LB: 'لبنان', SY: 'سوريا', SD: 'السودان', LY: 'ليبيا', TN: 'تونس', DZ: 'الجزائر', MA: 'المغرب', MR: 'موريتانيا', SO: 'الصومال', DJ: 'جيبوتي', TR: 'تركيا', PK: 'باكستان', IN: 'الهند', BD: 'بنجلاديش', ID: 'إندونيسيا', MY: 'ماليزيا', SG: 'سنغافورة', IR: 'إيران', GB: 'بريطانيا', FR: 'فرنسا', DE: 'ألمانيا', NL: 'هولندا', BE: 'بلجيكا', IT: 'إيطاليا', ES: 'إسبانيا', AT: 'النمسا', SE: 'السويد', GR: 'اليونان', RU: 'روسيا', US: 'أمريكا', CA: 'كندا', AU: 'أستراليا' };
+  // الطريقة الرسمية المعتمدة في كل بلد
+  var METHOD_CC = { SA: 'UmmAlQura', AE: 'Dubai', KW: 'Kuwait', QA: 'Qatar', BH: 'Gulf', OM: 'Gulf',
+    EG: 'Egyptian', SD: 'Egyptian', LY: 'Egyptian', SY: 'Egyptian', LB: 'Egyptian', IQ: 'Egyptian', JO: 'Egyptian', PS: 'Egyptian', YE: 'Egyptian', SO: 'Egyptian', DJ: 'Egyptian',
+    TN: 'MuslimWorldLeague', DZ: 'MuslimWorldLeague', MR: 'MuslimWorldLeague', MA: 'Morocco', TR: 'Turkey',
+    PK: 'Karachi', IN: 'Karachi', BD: 'Karachi', ID: 'Singapore', MY: 'Singapore', SG: 'Singapore', IR: 'Tehran',
+    US: 'NorthAmerica', CA: 'NorthAmerica', GB: 'MoonsightingCommittee', FR: 'MoonsightingCommittee', DE: 'MoonsightingCommittee', NL: 'MoonsightingCommittee',
+    BE: 'MoonsightingCommittee', IT: 'MoonsightingCommittee', ES: 'MoonsightingCommittee', AT: 'MoonsightingCommittee', SE: 'MoonsightingCommittee', GR: 'MuslimWorldLeague', RU: 'MuslimWorldLeague', AU: 'MuslimWorldLeague' };
+  function dist(a1, o1, a2, o2) {
+    var r = Math.PI / 180, x = Math.sin((a2 - a1) * r / 2), y = Math.sin((o2 - o1) * r / 2);
+    return 12742 * Math.asin(Math.sqrt(x * x + Math.cos(a1 * r) * Math.cos(a2 * r) * y * y));
+  }
+  function nearest(lat, lng) {
+    var best = null, bd = 1e9;
+    CITIES.forEach(function (c) { var d = dist(lat, lng, c[1], c[2]); if (d < bd) { bd = d; best = c; } });
+    return { c: best, km: bd };
+  }
+  // يطبّق طريقة البلد تلقائيًا (إلا لو المستخدم اختار طريقة بنفسه)
+  function autoMethod(p) {
+    if (p.lat == null) return;
+    if (!p.cc) { var n = nearest(p.lat, p.lng); if (n.c && n.km < 400) p.cc = n.c[3]; }
+    if (p.methodAuto !== false && p.cc && METHOD_CC[p.cc]) p.method = METHOD_CC[p.cc];
+  }
+  // [الاسم، خط العرض، خط الطول، رمز الدولة]
   var CITIES = [
-    ['القاهرة', 30.0444, 31.2357], ['الجيزة', 30.0131, 31.2089], ['الإسكندرية', 31.2001, 29.9187],
-    ['المنصورة', 31.0409, 31.3785], ['طنطا', 30.7865, 31.0004], ['الزقازيق', 30.5877, 31.502],
-    ['شبين الكوم', 30.5503, 31.0106], ['بنها', 30.4659, 31.1848], ['دمنهور', 31.0341, 30.4682],
-    ['كفر الشيخ', 31.1107, 30.9388], ['دمياط', 31.4165, 31.8133], ['بورسعيد', 31.2653, 32.3019],
-    ['الإسماعيلية', 30.5965, 32.2715], ['السويس', 29.9668, 32.5498], ['الفيوم', 29.3084, 30.8428],
-    ['بني سويف', 29.0661, 31.0994], ['المنيا', 28.0871, 30.7618], ['أسيوط', 27.1783, 31.1859],
-    ['سوهاج', 26.5591, 31.6957], ['قنا', 26.1551, 32.716], ['الأقصر', 25.6872, 32.6396],
-    ['أسوان', 24.0889, 32.8998], ['الغردقة', 27.2579, 33.8116], ['مرسى مطروح', 31.3543, 27.2373],
-    ['مكة المكرمة', 21.3891, 39.8579], ['المدينة المنورة', 24.5247, 39.5692], ['الرياض', 24.7136, 46.6753],
-    ['جدة', 21.4858, 39.1925], ['الدمام', 26.4207, 50.0888], ['دبي', 25.2048, 55.2708],
-    ['أبوظبي', 24.4539, 54.3773], ['الدوحة', 25.2854, 51.531], ['الكويت', 29.3759, 47.9774],
-    ['المنامة', 26.2285, 50.586], ['مسقط', 23.588, 58.3829], ['عمّان', 31.9454, 35.9284],
-    ['القدس', 31.7683, 35.2137], ['بيروت', 33.8938, 35.5018], ['دمشق', 33.5138, 36.2765],
-    ['بغداد', 33.3152, 44.3661], ['الخرطوم', 15.5007, 32.5599], ['طرابلس', 32.8872, 13.1913],
-    ['تونس', 36.8065, 10.1815], ['الجزائر', 36.7538, 3.0588], ['الرباط', 34.0209, -6.8416]
+    // مصر
+    ['القاهرة', 30.0444, 31.2357, 'EG'], ['الجيزة', 30.0131, 31.2089, 'EG'], ['الإسكندرية', 31.2001, 29.9187, 'EG'],
+    ['المنصورة', 31.0409, 31.3785, 'EG'], ['طنطا', 30.7865, 31.0004, 'EG'], ['الزقازيق', 30.5877, 31.502, 'EG'],
+    ['شبين الكوم', 30.5503, 31.0106, 'EG'], ['بنها', 30.4659, 31.1848, 'EG'], ['دمنهور', 31.0341, 30.4682, 'EG'],
+    ['كفر الشيخ', 31.1107, 30.9388, 'EG'], ['دمياط', 31.4165, 31.8133, 'EG'], ['بورسعيد', 31.2653, 32.3019, 'EG'],
+    ['الإسماعيلية', 30.5965, 32.2715, 'EG'], ['السويس', 29.9668, 32.5498, 'EG'], ['الفيوم', 29.3084, 30.8428, 'EG'],
+    ['بني سويف', 29.0661, 31.0994, 'EG'], ['المنيا', 28.0871, 30.7618, 'EG'], ['أسيوط', 27.1783, 31.1859, 'EG'],
+    ['سوهاج', 26.5591, 31.6957, 'EG'], ['قنا', 26.1551, 32.716, 'EG'], ['الأقصر', 25.6872, 32.6396, 'EG'],
+    ['أسوان', 24.0889, 32.8998, 'EG'], ['الغردقة', 27.2579, 33.8116, 'EG'], ['مرسى مطروح', 31.3543, 27.2373, 'EG'],
+    ['العريش', 31.1316, 33.7984, 'EG'], ['شرم الشيخ', 27.9158, 34.33, 'EG'], ['الخارجة', 25.4390, 30.5586, 'EG'],
+    ['العاشر من رمضان', 30.2967, 31.7433, 'EG'], ['السادس من أكتوبر', 29.9285, 30.9188, 'EG'], ['المحلة الكبرى', 30.9697, 31.1681, 'EG'],
+    // السعودية
+    ['مكة المكرمة', 21.3891, 39.8579, 'SA'], ['المدينة المنورة', 24.5247, 39.5692, 'SA'], ['الرياض', 24.7136, 46.6753, 'SA'],
+    ['جدة', 21.4858, 39.1925, 'SA'], ['الطائف', 21.2703, 40.4158, 'SA'], ['الدمام', 26.4207, 50.0888, 'SA'],
+    ['الخبر', 26.2172, 50.1971, 'SA'], ['الأحساء', 25.3833, 49.5864, 'SA'], ['الجبيل', 27.0046, 49.6460, 'SA'],
+    ['القصيم (بريدة)', 26.3260, 43.9750, 'SA'], ['حائل', 27.5114, 41.7208, 'SA'], ['تبوك', 28.3835, 36.5662, 'SA'],
+    ['أبها', 18.2164, 42.5053, 'SA'], ['خميس مشيط', 18.3060, 42.7297, 'SA'], ['جازان', 16.8892, 42.5511, 'SA'],
+    ['نجران', 17.5656, 44.2289, 'SA'], ['الباحة', 20.0129, 41.4677, 'SA'], ['ينبع', 24.0895, 38.0618, 'SA'],
+    ['عرعر', 30.9753, 41.0381, 'SA'], ['سكاكا', 29.9697, 40.2064, 'SA'], ['حفر الباطن', 28.4342, 45.9636, 'SA'],
+    // الخليج
+    ['دبي', 25.2048, 55.2708, 'AE'], ['أبوظبي', 24.4539, 54.3773, 'AE'], ['الشارقة', 25.3463, 55.4209, 'AE'],
+    ['العين', 24.2075, 55.7447, 'AE'], ['رأس الخيمة', 25.8007, 55.9762, 'AE'],
+    ['الدوحة', 25.2854, 51.531, 'QA'], ['الكويت', 29.3759, 47.9774, 'KW'], ['الجهراء', 29.3375, 47.6581, 'KW'],
+    ['المنامة', 26.2285, 50.586, 'BH'], ['مسقط', 23.588, 58.3829, 'OM'], ['صلالة', 17.0151, 54.0924, 'OM'],
+    // اليمن والعراق والشام
+    ['صنعاء', 15.3694, 44.191, 'YE'], ['عدن', 12.7855, 45.0187, 'YE'], ['المكلا', 14.5425, 49.1242, 'YE'],
+    ['بغداد', 33.3152, 44.3661, 'IQ'], ['البصرة', 30.5085, 47.7804, 'IQ'], ['الموصل', 36.3350, 43.1189, 'IQ'], ['أربيل', 36.1911, 44.0092, 'IQ'],
+    ['عمّان', 31.9454, 35.9284, 'JO'], ['إربد', 32.5556, 35.8500, 'JO'], ['العقبة', 29.5320, 35.0063, 'JO'],
+    ['القدس', 31.7683, 35.2137, 'PS'], ['غزة', 31.5017, 34.4668, 'PS'], ['نابلس', 32.2211, 35.2544, 'PS'], ['الخليل', 31.5326, 35.0998, 'PS'],
+    ['بيروت', 33.8938, 35.5018, 'LB'], ['طرابلس (لبنان)', 34.4367, 35.8497, 'LB'],
+    ['دمشق', 33.5138, 36.2765, 'SY'], ['حلب', 36.2021, 37.1343, 'SY'], ['حمص', 34.7324, 36.7137, 'SY'],
+    // أفريقيا العربية
+    ['الخرطوم', 15.5007, 32.5599, 'SD'], ['بورتسودان', 19.6158, 37.2164, 'SD'],
+    ['طرابلس', 32.8872, 13.1913, 'LY'], ['بنغازي', 32.1194, 20.0868, 'LY'],
+    ['تونس', 36.8065, 10.1815, 'TN'], ['صفاقس', 34.7406, 10.7603, 'TN'],
+    ['الجزائر', 36.7538, 3.0588, 'DZ'], ['وهران', 35.6971, -0.6308, 'DZ'], ['قسنطينة', 36.3650, 6.6147, 'DZ'],
+    ['الرباط', 34.0209, -6.8416, 'MA'], ['الدار البيضاء', 33.5731, -7.5898, 'MA'], ['مراكش', 31.6295, -7.9811, 'MA'], ['فاس', 34.0181, -5.0078, 'MA'], ['طنجة', 35.7595, -5.8340, 'MA'],
+    ['نواكشوط', 18.0735, -15.9582, 'MR'], ['مقديشو', 2.0469, 45.3182, 'SO'], ['جيبوتي', 11.5721, 43.1456, 'DJ'],
+    // تركيا وآسيا
+    ['إسطنبول', 41.0082, 28.9784, 'TR'], ['أنقرة', 39.9334, 32.8597, 'TR'],
+    ['كراتشي', 24.8607, 67.0011, 'PK'], ['لاهور', 31.5204, 74.3587, 'PK'], ['إسلام آباد', 33.6844, 73.0479, 'PK'],
+    ['دلهي', 28.6139, 77.209, 'IN'], ['مومباي', 19.076, 72.8777, 'IN'], ['دكا', 23.8103, 90.4125, 'BD'],
+    ['جاكرتا', -6.2088, 106.8456, 'ID'], ['كوالالمبور', 3.139, 101.6869, 'MY'], ['سنغافورة', 1.3521, 103.8198, 'SG'],
+    ['طهران', 35.6892, 51.389, 'IR'],
+    // أوروبا وأمريكا
+    ['لندن', 51.5074, -0.1278, 'GB'], ['مانشستر', 53.4808, -2.2426, 'GB'], ['باريس', 48.8566, 2.3522, 'FR'],
+    ['برلين', 52.52, 13.405, 'DE'], ['فرانكفورت', 50.1109, 8.6821, 'DE'], ['أمستردام', 52.3676, 4.9041, 'NL'],
+    ['بروكسل', 50.8503, 4.3517, 'BE'], ['روما', 41.9028, 12.4964, 'IT'], ['ميلانو', 45.4642, 9.19, 'IT'],
+    ['مدريد', 40.4168, -3.7038, 'ES'], ['فيينا', 48.2082, 16.3738, 'AT'], ['ستوكهولم', 59.3293, 18.0686, 'SE'],
+    ['أثينا', 37.9838, 23.7275, 'GR'], ['موسكو', 55.7558, 37.6173, 'RU'],
+    ['نيويورك', 40.7128, -74.006, 'US'], ['شيكاغو', 41.8781, -87.6298, 'US'], ['لوس أنجلوس', 34.0522, -118.2437, 'US'],
+    ['هيوستن', 29.7604, -95.3698, 'US'], ['ديترويت', 42.3314, -83.0458, 'US'], ['تورونتو', 43.6532, -79.3832, 'CA'],
+    ['مونتريال', 45.5017, -73.5673, 'CA'], ['سيدني', -33.8688, 151.2093, 'AU']
   ];
 
   var ctx = null;
@@ -46,12 +112,18 @@
   }
 
   function params(p) {
-    var m = (A.CalculationMethod[p.method] || A.CalculationMethod.Egyptian)();
+    var m;
+    if (p.method === 'Gulf') { m = A.CalculationMethod.Other(); m.fajrAngle = 19.5; m.ishaInterval = 90; }
+    else if (p.method === 'Morocco') { m = A.CalculationMethod.Other(); m.fajrAngle = 19; m.ishaAngle = 17; }
+    else m = (A.CalculationMethod[p.method] || A.CalculationMethod.Egyptian)();
     m.madhab = p.madhab === 'hanafi' ? A.Madhab.Hanafi : A.Madhab.Shafi;
     return m;
   }
   function timesFor(p, date) {
-    return new A.PrayerTimes(new A.Coordinates(p.lat, p.lng), date, params(p));
+    var t = new A.PrayerTimes(new A.Coordinates(p.lat, p.lng), date, params(p));
+    // أم القرى: العشاء بعد المغرب بساعتين في رمضان بدل ساعة ونص
+    if (p.method === 'UmmAlQura' && hijriMD(date)[0] === 9) t.isha = new Date(t.maghrib.getTime() + 120 * 60000);
+    return t;
   }
   function fmt(d) {
     var h = d.getHours(), m = d.getMinutes();
@@ -194,13 +266,29 @@
     return R.setPrayerAlarms({ enabled: list.length > 0, times: list, adhan: st.adhan !== false }).catch(function () {});
   }
 
+  function setPlace(p) {
+    var n = nearest(p.lat, p.lng);
+    p.cc = n.c && n.km < 400 ? n.c[3] : null;
+    p.place = !n.c ? 'موقعي الحالي' : n.km < 15 ? n.c[0] : 'موقعي (قرب ' + n.c[0] + ' · ' + AR(Math.round(n.km)) + ' كم)';
+    autoMethod(p);
+  }
+  // لو الموقع بالـGPS: نحدّثه بهدوء كل ما التطبيق يتفتح، عشان المواقيت تمشي معاك في السفر
+  var lastAuto = 0;
+  function autoLocate() {
+    var p = P();
+    if (!p.gps || p.lat == null || Date.now() - lastAuto < 10 * 60000) return;
+    lastAuto = Date.now();
+    locate().then(function (moved) { if (moved) { syncAlarms(); if (document.getElementById('pCount')) render(); } }).catch(function () {});
+  }
   function locate() {
     var p = P();
     return new Promise(function (res, rej) {
       if (!navigator.geolocation) { rej(new Error('no geo')); return; }
       navigator.geolocation.getCurrentPosition(function (pos) {
-        p.lat = +pos.coords.latitude.toFixed(4); p.lng = +pos.coords.longitude.toFixed(4); p.place = 'موقعي الحالي';
-        ctx.persist(); res();
+        var la = +pos.coords.latitude.toFixed(4), lo = +pos.coords.longitude.toFixed(4);
+        var moved = p.lat == null || dist(p.lat, p.lng, la, lo) > 3;
+        p.lat = la; p.lng = lo; p.gps = true; setPlace(p);
+        ctx.persist(); res(moved);
       }, function (e) { rej(e); }, { enableHighAccuracy: false, timeout: 20000, maximumAge: 3600e3 });
     });
   }
@@ -249,8 +337,7 @@
         '<div class="sub" style="line-height:1.9;margin:8px 0">حدّد موقعك مرة واحدة لحساب المواقيت واتجاه القبلة. الحساب يتم على الهاتف بلا إنترنت.</div>' +
         '<button class="pri" id="pLoc">📍 استخدم موقعي الحالي</button>' +
         '<div class="sub" id="pErr" style="margin-top:8px;color:var(--warn)"></div>' +
-        '<div class="sw" style="margin-top:8px"><span>أو اختر مدينتك</span><select id="pCity"><option value="">—</option>' +
-        CITIES.map(function (c, i) { return '<option value="' + i + '">' + c[0] + '</option>'; }).join('') + '</select></div></div>';
+        '<div class="sw" style="margin-top:8px"><span>أو اختر مدينتك</span><select id="pCity"><option value="">—</option>' + cityOpts() + '</select></div></div>';
       bindLoc();
       return;
     }
@@ -286,7 +373,8 @@
         '</div>' +
         '<div id="qbTxt" class="sub">ضع الهاتف أفقيًا بعيدًا عن المعادن. إن لم يتحرك السهم فاعتمد على الزاوية المكتوبة أعلاه.</div></div>' +
       '<div class="card"><b>إعدادات الحساب</b>' +
-        '<div class="sw"><span>طريقة الحساب</span><select id="pMethod">' + METHODS.map(function (m) { return '<option value="' + m[0] + '"' + (p.method === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select></div>' +
+        '<div class="sw"><span>طريقة الحساب</span><select id="pMethod"><option value="auto"' + (p.methodAuto !== false ? ' selected' : '') + '>تلقائي حسب البلد' + (p.methodAuto !== false ? ' (' + mName(p.method) + ')' : '') + '</option>' + METHODS.map(function (m) { return '<option value="' + m[0] + '"' + (p.methodAuto === false && p.method === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select></div>' +
+        '<div class="sub" style="line-height:1.8">' + (p.method === 'UmmAlQura' ? 'أم القرى: العشاء بعد المغرب بساعة ونص، وفي رمضان بساعتين.' : '') + (p.gps ? ' الموقع بيتحدث لوحده من الـGPS كل ما تفتح التطبيق.' : '') + '</div>' +
         '<div class="sw"><span>وقت العصر</span><select id="pMadhab"><option value="shafi"' + (p.madhab !== 'hanafi' ? ' selected' : '') + '>الجمهور</option><option value="hanafi"' + (p.madhab === 'hanafi' ? ' selected' : '') + '>الحنفي</option></select></div></div>';
 
     var cd = document.getElementById('pCount');
@@ -307,10 +395,19 @@
     Array.prototype.forEach.call(v.querySelectorAll('.pAl'), function (b) {
       b.onchange = function () { p.alarms[b.dataset.k] = b.checked; ctx.persist(); syncAlarms(); };
     });
-    document.getElementById('pMethod').onchange = function () { p.method = this.value; ctx.persist(); syncAlarms(); render(); };
+    document.getElementById('pMethod').onchange = function () {
+      if (this.value === 'auto') { p.methodAuto = true; autoMethod(p); } else { p.methodAuto = false; p.method = this.value; }
+      ctx.persist(); syncAlarms(); render();
+    };
     document.getElementById('pMadhab').onchange = function () { p.madhab = this.value; ctx.persist(); syncAlarms(); render(); };
   }
 
+  function cityOpts() {
+    var g = {}, order = [];
+    CITIES.forEach(function (c, i) { if (!g[c[3]]) { g[c[3]] = []; order.push(c[3]); } g[c[3]].push('<option value="' + i + '">' + c[0] + '</option>'); });
+    return order.map(function (cc) { return '<optgroup label="' + (COUNTRY[cc] || cc) + '">' + g[cc].join('') + '</optgroup>'; }).join('');
+  }
+  function mName(k) { for (var i = 0; i < METHODS.length; i++) if (METHODS[i][0] === k) return METHODS[i][1]; return k; }
   function bindLoc() {
     var p = P();
     document.getElementById('pLoc').onclick = function () {
@@ -320,13 +417,13 @@
     };
     document.getElementById('pCity').onchange = function () {
       var c = CITIES[+this.value]; if (!c) return;
-      p.lat = c[1]; p.lng = c[2]; p.place = c[0]; p.on = true; ctx.persist(); syncAlarms(); render();
+      p.lat = c[1]; p.lng = c[2]; p.place = c[0]; p.cc = c[3]; p.gps = false; autoMethod(p); p.on = true; ctx.persist(); syncAlarms(); render();
     };
   }
 
   window.Prayer = {
-    show: function (c) { ctx = c; render(); },
-    init: function (c) { ctx = c; syncAlarms(); },
+    show: function (c) { ctx = c; autoMethod(P()); render(); autoLocate(); },
+    init: function (c) { ctx = c; var p = P(), m0 = p.method; if (p.gps == null && p.place === 'موقعي الحالي') p.gps = true; autoMethod(p); if (p.method !== m0) ctx.persist(); syncAlarms(); autoLocate(); },
     sync: function (c) { ctx = c; return syncAlarms(); },
     hijri: function (c) { if (c) ctx = c; return hijri(new Date()); },
     eveningAt: function (c) { ctx = c; var p = P(); var loc = p.lat == null ? { lat: 30.0444, lng: 31.2357, method: p.method, madhab: p.madhab } : p; var now = new Date(); var t = timesFor(loc, now); var e = new Date(t.maghrib.getTime() - 15 * 60000); if (e < now) { var tm = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12); e = new Date(timesFor(loc, tm).maghrib.getTime() - 15 * 60000); } return fmt(e) + (p.lat == null ? ' (حسب توقيت القاهرة، اختر مدينتك من «المواقيت»)' : ''); },   // عند بدء التطبيق: جدّد المواقيت للمنبّه

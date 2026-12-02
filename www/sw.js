@@ -1,6 +1,6 @@
 // نسخة الآيفون/المتصفح: يحفظ ملفات التطبيق عشان يشتغل من غير إنترنت
-const CACHE = 'adhkar-v1';
-const CORE = ['./', './index.html', './capacitor.js', './adhan.umd.min.js', './prayer.js', './quran.js',
+const CACHE = 'adhkar-v2';
+const CORE = ['./', './index.html', './i18n.js', './capacitor.js', './adhan.umd.min.js', './prayer.js', './quran.js',
   './quran/quran-text.js', './quran/data/hafs.json', './quran/data/UthmanicHafs-v-3.0.ttf',
   './salawat.mp3', './istighfar.mp3', './hawqala.mp3', './morning.mp3', './evening.mp3',
   './fonts/amiri-arabic-400-normal.woff2', './fonts/amiri-arabic-700-normal.woff2', './fonts/amiri-latin-400-normal.woff2',

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var A = window.adhan;
-  var AR = function (n) { return String(n).replace(/\d/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[d]; }); };
+  var AR = function (n) { return window.I18N ? I18N.digits(n) : String(n).replace(/\d/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[d]; }); };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
 
   var NAMES = { fajr: 'الفجر', sunrise: 'الشروق', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' };
@@ -20,7 +20,7 @@
     ['NorthAmerica', 'أمريكا الشمالية (ISNA)'],
     ['Turkey', 'تركيا'],
     ['Gulf', 'الخليج (البحرين وعُمان)'],
-    ['Morocco', 'المغرب'],
+    ['Morocco', 'المملكة المغربية'],
     ['Singapore', 'ماليزيا وإندونيسيا وسنغافورة'],
     ['Tehran', 'طهران']
   ];
@@ -151,7 +151,7 @@
   function noFast(md) { return (md[0] === 10 && md[1] === 1) || (md[0] === 12 && md[1] >= 10 && md[1] <= 13); }
   function hijri(d) {
     d = adjD(d);
-    try { return new Intl.DateTimeFormat('ar-EG-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(d); } catch (e) { return ''; }
+    try { return new Intl.DateTimeFormat(window.LANG === 'en' ? 'en-u-ca-islamic-umalqura' : 'ar-EG-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(d); } catch (e) { return ''; }
   }
 
   /** الصلاة القادمة: {key, name, at} */
@@ -427,6 +427,13 @@
     sync: function (c) { ctx = c; return syncAlarms(); },
     hijri: function (c) { if (c) ctx = c; return hijri(new Date()); },
     eveningAt: function (c) { ctx = c; var p = P(); var loc = p.lat == null ? { lat: 30.0444, lng: 31.2357, method: p.method, madhab: p.madhab } : p; var now = new Date(); var t = timesFor(loc, now); var e = new Date(t.maghrib.getTime() - 15 * 60000); if (e < now) { var tm = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12); e = new Date(timesFor(loc, tm).maghrib.getTime() - 15 * 60000); } return fmt(e) + (p.lat == null ? ' (حسب توقيت القاهرة، اختر مدينتك من «المواقيت»)' : ''); },   // عند بدء التطبيق: جدّد المواقيت للمنبّه
+    // آخر صلاة دخل وقتها: fajr/dhuhr/asr/maghrib/isha (قبل الفجر = عشاء أمس)
+    last: function (c) {
+      ctx = c; var p = P(); if (p.lat == null) return null;
+      var now = new Date(), t = timesFor(p, now), ks = ['isha', 'maghrib', 'asr', 'dhuhr', 'fajr'];
+      for (var i = 0; i < ks.length; i++) if (t[ks[i]] <= now) return ks[i];
+      return 'isha';
+    },
     next: function (c) { ctx = c; var p = P(); var n = nextPrayer(p); return n ? { name: n.name, time: fmt(n.at) } : null; },
     leave: function () { stopCompass(); clearInterval(tick); }
   };

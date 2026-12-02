@@ -471,7 +471,7 @@ function displaySettingsHtml(){
   var iv=[[30,'كل ٣٠ ثانية'],[60,'كل دقيقة'],[300,'كل ٥ دقائق'],[900,'كل ربع ساعة']];
   return '<div class="card"><b style="font-size:18px">أذكار الودجت والفقاعة</b>'+
    '<div class="sub" style="margin:6px 0">اختر الأذكار التي تظهر على الشاشة الرئيسية وفي الفقاعة الجانبية:</div>'+
-   pool.map(function(t,i){return '<label class="sw" style="cursor:pointer"><span style="font-size:15px">'+esc(sh(t))+'</span><input type="checkbox" class="dItem" data-i="'+i+'" '+(d.items.indexOf(t)>=0?'checked':'')+'></label>'}).join('')+
+   pool.map(function(t,i){var ck=(S.custom||[]).indexOf(t);return '<label class="sw" style="cursor:pointer"><span style="font-size:15px">'+esc(sh(t))+(ck>=0?'<span style="display:flex;gap:8px;margin-top:6px"><button class="ghost dEd" data-k="'+ck+'" style="padding:4px 12px">✏️ تعديل</button><button class="ghost dDel" data-k="'+ck+'" style="padding:4px 12px;color:var(--bad,#c0392b)">🗑 حذف</button></span>':'')+'</span><input type="checkbox" class="dItem" data-i="'+i+'" '+(d.items.indexOf(t)>=0?'checked':'')+'></label>'}).join('')+
    '<div style="display:flex;gap:8px;margin:10px 0"><input id="dNew" placeholder="➕ أضف دعاء أو ذكر من عندك" style="flex:1;min-width:0;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px;font:500 15px Tajawal"><button class="pri" id="dAdd">إضافة</button></div>'+
    (NATIVE?
     '<div class="sw"><span>فقاعة عائمة على جانب الشاشة<small class="sub" style="display:block">تظهر فوق كل التطبيقات. اسحبها لتحريكها، والمس مطوّلًا لتصغيرها.</small></span><input type="checkbox" id="dBubble" '+(d.bubble?'checked':'')+'></div>'+
@@ -484,6 +484,15 @@ function displaySettingsHtml(){
 function bindDisplaySettings(){
   var d=D(),pool=displayPool();
   if($('dAdd'))$('dAdd').onclick=function(){if(addCustom($('dNew').value,true))rerenderSettings()};
+  Array.prototype.forEach.call(view.querySelectorAll('.dDel'),function(x){x.onclick=function(e){e.preventDefault();e.stopPropagation();var t=(S.custom||[])[+x.getAttribute('data-k')];if(t&&confirm('حذف هذا الدعاء؟')){delCustom(t);rerenderSettings()}}});
+  Array.prototype.forEach.call(view.querySelectorAll('.dEd'),function(x){x.onclick=function(e){
+    e.preventDefault();e.stopPropagation();var k=+x.getAttribute('data-k'),old=(S.custom||[])[k];if(old==null)return;
+    var row=x.closest('label'),box=document.createElement('div');box.className='card';box.style.margin='6px 0';
+    box.innerHTML='<textarea id="dEdT" rows="4" style="width:100%;box-sizing:border-box;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px;font:inherit">'+esc(old)+'</textarea><div class="row" style="justify-content:flex-start;gap:8px;margin-top:6px"><button class="pri" id="dEdS">حفظ التعديل</button><button class="ghost" id="dEdX">إلغاء</button></div>';
+    row.parentNode.replaceChild(box,row);$('dEdT').focus();
+    $('dEdX').onclick=function(){rerenderSettings()};
+    $('dEdS').onclick=function(){editCustom(k,$('dEdT').value);rerenderSettings()};
+  }});
   Array.prototype.forEach.call(view.querySelectorAll('.dItem'),function(cb){cb.onchange=function(){
     var t=pool[+cb.getAttribute('data-i')],k=d.items.indexOf(t);
     if(cb.checked&&k<0)d.items.push(t);else if(!cb.checked&&k>=0)d.items.splice(k,1);

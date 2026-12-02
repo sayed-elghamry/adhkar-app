@@ -30,7 +30,7 @@
     'أذكار الاستيقاظ': 'Waking adhkar', 'ذكر الله بصيغ متنوعة': 'Various forms of dhikr', 'أدعية مختارة': 'Selected duas',
     'الأذكار حسب الصلاة (آخر صلاة دخل وقتها):': 'Adhkar by prayer (latest prayer that started):', 'الأذكار حسب الصلاة:': 'Adhkar by prayer:',
     '➕ إضافة دعاء أو ذكر': '➕ Add a dua or dhikr', 'يظهر أيضًا في الودجت والفقاعة': 'Also show in widget and bubble',
-    'اكتب الدعاء أو الذكر هنا…': 'Write the dua or dhikr here…', '✏️ تعديل': '✏️ Edit', 'حفظ التعديل': 'Save', 'من إضافتك': 'Added by you',
+    'اكتب الدعاء أو الذكر هنا…': 'Write the dua or dhikr here…', '✏️ تعديل': '✏️ Edit', '🗑 حذف': '🗑 Delete', 'حفظ التعديل': 'Save', 'من إضافتك': 'Added by you',
     'تقبّل الله منا ومنكم 🤲': 'May Allah accept from us and you 🤲', 'حذف هذا الدعاء؟': 'Delete this dua?',
     // المصحف
     'مصحف المدينة': 'Madina Mushaf', 'مصحف الشمرلي': 'Shamarly Mushaf', 'المصحف الشريف': 'The Holy Quran', 'السور': 'Surahs', 'الأجزاء': 'Juz',

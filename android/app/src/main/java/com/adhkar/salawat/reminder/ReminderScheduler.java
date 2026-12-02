@@ -266,10 +266,12 @@ public final class ReminderScheduler {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setSilent(false)
-            .setVibrate(new long[]{0, 250, 150, 250})
+            .setSilent(Mute.on(c))
+            .setVibrate(Mute.on(c) ? null : new long[]{0, 250, 150, 250})
             .setAutoCancel(true)
             .setContentIntent(content);
+        if (!Mute.on(c)) b.addAction(0, "🔕 صامت " + Mute.minutes(c) + " د", PendingIntent.getBroadcast(c, 7462,
+            new Intent(c, Mute.class).setAction(Mute.ACTION_ON), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         try {
             NotificationManagerCompat.from(c).notify(NOTIF_ID, b.build());
         } catch (SecurityException ignored) {

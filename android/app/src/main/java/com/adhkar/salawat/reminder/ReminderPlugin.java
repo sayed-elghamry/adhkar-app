@@ -233,6 +233,21 @@ public class ReminderPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void muteStatus(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("until", Mute.until(getContext()));
+        r.put("on", Mute.on(getContext()));
+        r.put("min", Mute.minutes(getContext()));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void muteStart(PluginCall call) { Mute.start(getContext(), call.getInt("min", 5)); muteStatus(call); }
+
+    @PluginMethod
+    public void muteStop(PluginCall call) { Mute.stop(getContext()); muteStatus(call); }
+
+    @PluginMethod
     public void audioStatus(PluginCall call) {
         String f = call.getString("folder", "");
         JSObject r = new JSObject();

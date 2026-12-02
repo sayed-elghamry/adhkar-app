@@ -19,6 +19,9 @@ import com.adhkar.salawat.R;
  */
 public final class SoundPlayer {
     private static MediaPlayer current;
+    private static int currentKind = -1;
+    /** الأذان شغال دلوقتي؟ (التذكير ما يقطعهوش) */
+    public static synchronized boolean adhanPlaying() { return current != null && currentKind == ReminderScheduler.K_ADHAN; }
     private static AudioManager focusAm;
     private static Object focusReq;   // AudioFocusRequest (API 26+)
 
@@ -72,6 +75,10 @@ public final class SoundPlayer {
         final Context c = ctx.getApplicationContext();
         final Runnable done = onDone != null ? onDone : () -> {};
         if (!force && !shouldPlay(c)) { done.run(); return; }
+        // صامت مؤقت (زرار «صامت ٥ د»)
+        if (!force && Mute.on(c)) { done.run(); return; }
+        // تذكير جه في نفس وقت الأذان: الأذان يكمّل، والتذكير يظهر من غير صوت
+        if (kind != ReminderScheduler.K_ADHAN && adhanPlaying()) { done.run(); return; }
         // اختيار «تنبيه بدون صوت» أثناء تشغيل فيديو/موسيقى (الأذان مستثنى)
         if (!force && kind != ReminderScheduler.K_ADHAN && ReminderScheduler.mediaMode(c) == 2) {
             AudioManager am0 = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
@@ -106,7 +113,7 @@ public final class SoundPlayer {
             mp.prepare();
             requestFocus(c, kind);
             mp.start();
-            current = mp;
+            current = mp; currentKind = kind;
             // أمان: أنهِ بعد ٤٠ ثانية مهما حدث (نغمتا الصباح والمساء ~٣٠ ثانية)
             new Handler(Looper.getMainLooper()).postDelayed(() -> {
                 if (wl != null && wl.isHeld()) { stop(); finish.run(); }
@@ -118,7 +125,7 @@ public final class SoundPlayer {
 
     private static synchronized void release(MediaPlayer p) {
         try { p.release(); } catch (Exception ignored) {}
-        if (current == p) { current = null; abandonFocus(); }
+        if (current == p) { current = null; currentKind = -1; abandonFocus(); }
     }
 
     public static synchronized void stop() {

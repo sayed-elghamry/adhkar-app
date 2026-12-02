@@ -490,6 +490,24 @@ function ring(p){
   return '<svg viewBox="0 0 230 230"><circle cx="115" cy="115" r="'+r+'" fill="none" stroke="var(--line)" stroke-width="8"/><circle cx="115" cy="115" r="'+r+'" fill="none" stroke="var(--gold)" stroke-width="8" stroke-linecap="round" stroke-dasharray="'+c+'" stroke-dashoffset="'+off+'"/></svg>';
 }
 
+// صامت مؤقت: يكتم الأذان والتذكير كام دقيقة ثم يرجع لوحده
+var muteT=null;
+function drawMute(){
+  var el=$('muteCard');if(!el||!Reminder||!Reminder.muteStatus)return;
+  clearInterval(muteT);
+  Reminder.muteStatus().then(function(st){
+    if(!$('muteCard'))return;
+    if(st.on){
+      var tick=function(){var e=$('muteLeft');if(!e){clearInterval(muteT);return}var s=Math.max(0,Math.round((st.until-Date.now())/1000));e.textContent=ar(Math.floor(s/60)+':'+String(s%60).padStart(2,'0'));if(!s){clearInterval(muteT);drawMute()}};
+      el.innerHTML='<div class="row"><span>🔕 صوت التطبيق مكتوم · باقي <b id="muteLeft"></b></span><button class="pri" id="muteOff">رجّع الصوت</button></div>';
+      tick();muteT=setInterval(tick,1000);
+      $('muteOff').onclick=function(){Reminder.muteStop().then(drawMute)};
+    }else{
+      el.innerHTML='<div class="row"><span>🔕 صامت مؤقت <small class="sub">(الأذان والتذكير)</small></span><span style="display:flex;gap:6px">'+[3,5,10].map(function(m){return '<button class="ghost" data-mm="'+m+'">'+ar(m)+' د</button>'}).join('')+'</span></div>';
+      Array.prototype.forEach.call(el.querySelectorAll('[data-mm]'),function(b){b.onclick=function(){Reminder.muteStart({min:+b.getAttribute('data-mm')}).then(drawMute)}});
+    }
+  }).catch(function(){el.style.display='none'});
+}
 function renderHome(){
   var cur=COUNTER_TYPES.filter(function(x){return x.id===S.sel})[0]||COUNTER_TYPES[0];
   var target=S.targets[cur.id]||cur.target;
@@ -501,6 +519,7 @@ function renderHome(){
    (hj?'<div style="text-align:center;color:var(--muted);margin:-4px 0 8px">'+esc(hj)+'</div>':'')+
    (UPD?'<div class="card banner" style="background:var(--green)"><div class="row"><span>نسخة جديدة من التطبيق متاحة ('+esc(UPD.name)+')</span><button id="getUpd">تحميل</button></div></div>':'')+
    (NATIVE&&S.settings.hourly&&!setupOk()?'<div class="card banner"><div class="row"><span>لضمان وصول التذكير والهاتف مقفل، أكمل الإعداد (دقيقة واحدة).</span><button id="fixSetup">أكمل الإعداد</button></div></div>':'')+
+   (NATIVE?'<div class="card" id="muteCard" style="padding:10px 14px"></div>':'')+
    '<div class="card"><div class="chips" id="chips">'+COUNTER_TYPES.map(function(t){return '<button class="chip '+(t.id===cur.id?'on':'')+'" data-id="'+t.id+'">'+esc(t.s)+'</button>'}).join('')+'</div>'+
    '<div class="big">'+ring(n/target)+'<button class="tap" id="tap" aria-label="عدّ"><span class="n" id="cnt">'+ar(n)+'</span><span class="lbl">'+esc(cur.t)+'</span></button></div>'+
    (cur.m?'<div class="sub" style="text-align:center;line-height:1.8;margin:-4px 0 8px">'+esc(cur.m)+'</div>':'')+
@@ -514,6 +533,7 @@ function renderHome(){
    (function(){var np=window.Prayer&&window.adhan?Prayer.next(pctx()):null;return '<div class="card"><div class="row"><span>'+(np?'🕌 الصلاة القادمة: <b>'+esc(np.name)+'</b> '+esc(np.time):'🕌 مواقيت الصلاة واتجاه القبلة')+'</span><button class="ghost" id="goTimes">'+(np?'المواقيت والقبلة':'اختر مدينتك')+'</button></div></div>'})()+
    '<div class="card"><div class="row"><span class="sub" id="nextTxt">'+esc(nextReminderText())+'</span><button class="ghost" id="testRem">جرّب التنبيه</button></div></div>';
   if($('getUpd'))$('getUpd').onclick=function(){Reminder.openUrl({url:UPD.url})};
+  if($('muteCard'))drawMute();
   if($('fixSetup'))$('fixSetup').onclick=function(){go('settings')};
   Array.prototype.forEach.call(view.querySelectorAll('.chip'),function(b){b.onclick=function(){S.sel=b.getAttribute('data-id');persist();renderHome()}});
   $('tap').onclick=function(){

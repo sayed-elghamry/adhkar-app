@@ -91,7 +91,7 @@ public class PlaybackService extends Service {
             .setContentIntent(screen);
         if (pic != null) b.setLargeIcon(pic).setStyle(new NotificationCompat.BigPictureStyle().bigPicture(pic).bigLargeIcon((android.graphics.Bitmap) null).setSummaryText(text));
         if (playing) {
-            b.setFullScreenIntent(screen, true);
+            if (!Mute.on(c)) b.setFullScreenIntent(screen, true);
             PendingIntent stop = PendingIntent.getService(c, 7403,
                 new Intent(c, PlaybackService.class).setAction(ACTION_STOP),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -108,8 +108,14 @@ public class PlaybackService extends Service {
             return START_NOT_STICKY;
         }
         int kind = intent.getIntExtra("kind", ReminderScheduler.K_SALAWAT);
-        notifId = intent.getIntExtra("id", 7401);
         String title = intent.getStringExtra("title"), text = intent.getStringExtra("text"), open = intent.getStringExtra("open");
+        // الأذان شغال: ما نلمسوش، ونعرض التذكير التاني كإشعار صامت بس
+        if (kind != ReminderScheduler.K_ADHAN && SoundPlayer.adhanPlaying()) {
+            int id2 = intent.getIntExtra("id", 7401);
+            try { NotificationManagerCompat.from(this).notify(id2 == notifId ? id2 + 50 : id2, build(this, title, text, open, false)); } catch (SecurityException ignored) {}
+            return START_NOT_STICKY;
+        }
+        notifId = intent.getIntExtra("id", 7401);
         boolean force = intent.getBooleanExtra("force", false);
         Notification n = kind == ReminderScheduler.K_ADHAN ? buildAdhan(this, title, text, true) : build(this, title, text, open, true);
         last = kind == ReminderScheduler.K_ADHAN ? buildAdhan(this, title, text, false) : build(this, title, text, open, false);

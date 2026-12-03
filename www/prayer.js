@@ -249,16 +249,6 @@
         if (st.suhoor !== false && omd[0] === 9) { var sh = ot.fajr.getTime() - 45 * 60000; if (sh > now) list.push({ t: sh, kind: 'prefajr', name: 'وقت السحور 🌙', text: 'باقي ٤٥ دقيقة على أذان الفجر. «تسحّروا فإن في السحور بركة» (متفق عليه)' }); }
       }
     }
-    // التلبية: كل فترة يختارها المستخدم بين ساعتين، لمدة محددة أو دائمًا (+٥ دقايق عشان ما تتقابلش مع تذكير الصلاة على النبي)
-    if (st.tlb && (!st.tlbUntil || st.tlbUntil > now)) {
-      var tE = st.tlbEvery || 60, tF = st.tlbFrom == null ? 8 : st.tlbFrom, tT = st.tlbTo == null ? 22 : st.tlbTo;
-      for (var ti = 0; ti < 14; ti++) {
-        for (var tm = tF * 60 + 5; tm <= tT * 60 + 5; tm += tE) {
-          var tt0 = new Date(d.getFullYear(), d.getMonth(), d.getDate() + ti, 0, tm).getTime();
-          if (tt0 > now && (!st.tlbUntil || tt0 < st.tlbUntil)) list.push({ t: tt0, kind: 'talbiyah', name: 'لبيك اللهم لبيك' });
-        }
-      }
-    }
     // منبّه واحد لكل لحظة: لو تطابق موعدان نؤخر الثاني دقيقة حتى لا يضيع
     list.sort(function (a, b) { return a.t - b.t; });
     for (var li = 1; li < list.length; li++) if (list[li].t <= list[li - 1].t) list[li].t = list[li - 1].t + 60000;

@@ -206,6 +206,7 @@ public final class ReminderScheduler {
         if (am == null) return 0L;
         am.cancel(pi);
         if (!isEnabled(c)) {
+            TalbiyahScheduler.reschedule(c);
             prefs(c).edit().putLong(K_NEXT, 0L).apply();
             return 0L;
         }
@@ -217,6 +218,7 @@ public final class ReminderScheduler {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
         }
         prefs(c).edit().putLong(K_NEXT, at).apply();
+        TalbiyahScheduler.reschedule(c);
         return at;
     }
 

@@ -692,18 +692,24 @@ function oemTips(m){
 // التلبية: صوت «لبيك اللهم لبيك» بمواعيد ومدة يختارها المستخدم
 function tlbHtml(s){
   var expired=s.tlb&&s.tlbUntil&&s.tlbUntil<=Date.now(),on=s.tlb&&!expired;
-  function hO(sel){var o='';for(var h=0;h<24;h++){var h12=h%12||12;o+='<option value="'+h+'"'+(h===sel?' selected':'')+'>'+ar(h12)+':'+ar('05')+' '+(h>=12?'م':'ص')+'</option>'}return o}
-  var ev=[[30,'كل نص ساعة'],[60,'كل ساعة'],[120,'كل ساعتين'],[180,'كل ٣ ساعات'],[360,'كل ٦ ساعات']];
+  function hO(sel){var o='';for(var h=0;h<24;h++){var h12=h%12||12;o+='<option value="'+h+'"'+(h===sel?' selected':'')+'>'+ar(h12)+':'+ar('00')+' '+(h>=12?'م':'ص')+'</option>'}return o}
+  var ev=[[3,'كل ٣ دقايق'],[5,'كل ٥ دقايق'],[10,'كل ١٠ دقايق'],[15,'كل ربع ساعة'],[20,'كل ٢٠ دقيقة'],[30,'كل نص ساعة'],[60,'كل ساعة'],[120,'كل ساعتين'],[180,'كل ٣ ساعات']];
   var du=[[0,'دائمًا لحد ما أقفلها'],[1,'يوم واحد'],[3,'٣ أيام'],[7,'أسبوع'],[10,'١٠ أيام'],[15,'١٥ يوم'],[30,'شهر']];
   var left=s.tlbUntil&&on?'<small class="sub" style="display:block">هتقفل لوحدها يوم '+esc(new Date(s.tlbUntil).toLocaleDateString(window.LANG==='en'?'en-GB':'ar-EG',{weekday:'long',day:'numeric',month:'long'}))+'</small>':'';
-  return '<div class="sw"><span>🕋 التلبية «لبيك اللهم لبيك»<small class="sub" style="display:block">'+(expired?'انتهت المدة اللي اخترتها، شغّلها تاني لو حبيت':'بصوت تلبية الحج والعمرة، مع إشعار')+'</small></span><input type="checkbox" id="sTlb" '+(on?'checked':'')+'></div>'+
+  return '<div class="sw"><span>🕋 التلبية «لبيك اللهم لبيك»<small class="sub" style="display:block">'+(expired?'انتهت المدة اللي اخترتها، شغّلها تاني لو حبيت':'بصوت تلبية الحج والعمرة زي تذكير الحوقلة والاستغفار، وما بتتقابلش معاهم')+'</small></span><input type="checkbox" id="sTlb" '+(on?'checked':'')+'></div>'+
    (on?'<div class="sw"><span>تتكرر</span><select id="sTlbE">'+ev.map(function(x){return '<option value="'+x[0]+'"'+(x[0]===(s.tlbEvery||60)?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select></div>'+
     '<div class="sw"><span>من الساعة</span><select id="sTlbF">'+hO(s.tlbFrom==null?8:s.tlbFrom)+'</select></div>'+
     '<div class="sw"><span>إلى الساعة</span><select id="sTlbT">'+hO(s.tlbTo==null?22:s.tlbTo)+'</select></div>'+
     '<div class="sw"><span>المدة'+left+'</span><select id="sTlbD">'+du.map(function(x){return '<option value="'+x[0]+'"'+(x[0]===(s.tlbDays|0)?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select></div>'+
     '<div class="row" style="justify-content:flex-start"><button class="ghost" id="sTlbTest">جرّب التلبية</button></div>':'');
 }
-function bindTlb(s,syncTimes){
+function syncTlb(){
+  var s=S.settings;if(!Reminder||!Reminder.setTalbiyah)return;
+  var on=!!s.tlb&&!(s.tlbUntil&&s.tlbUntil<=Date.now());
+  Reminder.setTalbiyah({on:on,step:s.tlbEvery||60,from:s.tlbFrom==null?8:s.tlbFrom,to:s.tlbTo==null?22:s.tlbTo,until:s.tlbUntil||0}).catch(function(){});
+}
+function bindTlb(s,syncTimes0){
+  var syncTimes=syncTlb;
   if(!$('sTlb'))return;
   var until=function(){s.tlbUntil=s.tlbDays?Date.now()+s.tlbDays*864e5:0};
   $('sTlb').onchange=function(){s.tlb=this.checked;if(s.tlb)until();persist();syncTimes();rerenderSettings()};
@@ -834,7 +840,7 @@ document.addEventListener('visibilitychange',function(){
   if(document.hidden)return;
   tick();
   if(NATIVE){checkOpen();}
-  if(NATIVE)refreshNative().then(syncDisplay).then(function(){if(tab==='settings'||tab==='home')rerenderSettings()});
+  if(NATIVE)refreshNative().then(syncDisplay).then(function(){syncTlb()}).then(function(){if(tab==='settings'||tab==='home')rerenderSettings()});
   else if(tab==='home')renderHome(); // تحديث العدّاد عند بداية يوم جديد
 });
 

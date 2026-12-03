@@ -235,6 +235,15 @@ public class ReminderPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setTalbiyah(PluginCall call) {
+        TalbiyahScheduler.save(getContext(), Boolean.TRUE.equals(call.getBoolean("on", false)), call.getInt("step", 60),
+            call.getInt("from", 8), call.getInt("to", 22), call.getLong("until", 0L));
+        JSObject r = new JSObject();
+        r.put("next", ReminderScheduler.prefs(getContext()).getLong("tlbNext", 0L));
+        call.resolve(r);
+    }
+
+    @PluginMethod
     public void muteStatus(PluginCall call) {
         JSObject r = new JSObject();
         r.put("until", Mute.until(getContext()));

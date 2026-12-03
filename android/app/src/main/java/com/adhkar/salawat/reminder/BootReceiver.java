@@ -11,6 +11,7 @@ public class BootReceiver extends BroadcastReceiver {
         ReminderScheduler.ensureChannel(context);
         ReminderScheduler.reschedule(context);
         PrayerScheduler.reschedule(context);
+        TalbiyahScheduler.reschedule(context);
         BubbleService.apply(context);
         PrayerWidget.refreshAll(context);
     }

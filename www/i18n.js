@@ -35,7 +35,8 @@
     'انتهت المدة اللي اخترتها، شغّلها تاني لو حبيت': 'The period you chose has ended; turn it on again if you like', 'تتكرر': 'Repeat',
     'كل نص ساعة': 'Every 30 minutes', 'كل ساعتين': 'Every 2 hours', 'كل ٣ ساعات': 'Every 3 hours', 'كل ٦ ساعات': 'Every 6 hours', 'المدة': 'Duration',
     'دائمًا لحد ما أقفلها': 'Always, until I turn it off', 'يوم واحد': '1 day', '٣ أيام': '3 days', 'أسبوع': '1 week', '١٠ أيام': '10 days', '١٥ يوم': '15 days', 'شهر': '1 month',
-    'جرّب التلبية': 'Test talbiyah', 'حفظ التعديل': 'Save', 'من إضافتك': 'Added by you',
+    'جرّب التلبية': 'Test talbiyah', 'كل ٣ دقايق': 'Every 3 minutes', 'كل ٥ دقايق': 'Every 5 minutes', 'كل ١٠ دقايق': 'Every 10 minutes', 'كل ٢٠ دقيقة': 'Every 20 minutes',
+    'بصوت تلبية الحج والعمرة زي تذكير الحوقلة والاستغفار، وما بتتقابلش معاهم': 'Hajj & Umrah talbiyah audio, like the hawqala and istighfar reminders, never at the same minute', 'حفظ التعديل': 'Save', 'من إضافتك': 'Added by you',
     'تقبّل الله منا ومنكم 🤲': 'May Allah accept from us and you 🤲', 'حذف هذا الدعاء؟': 'Delete this dua?',
     // المصحف
     'مصحف المدينة': 'Madina Mushaf', 'مصحف الشمرلي': 'Shamarly Mushaf', 'المصحف الشريف': 'The Holy Quran', 'السور': 'Surahs', 'الأجزاء': 'Juz',

@@ -96,6 +96,9 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
+        <!-- التلبية بالدقائق -->
+        <receiver android:name=".reminder.TalbiyahScheduler$Receiver" android:exported="false" />
+
         <!-- صامت مؤقت: زرار الإعدادات السريعة + إيقافه من الإشعار -->
         <receiver android:name=".reminder.Mute" android:exported="false" />
         <service

@@ -109,6 +109,12 @@ public final class PrayerScheduler {
         nm.createNotificationChannel(ch);
     }
 
+    static final String TALBIYAH = "لَبَّيْكَ اللَّهُمَّ لَبَّيْكَ، لَبَّيْكَ لَا شَرِيكَ لَكَ لَبَّيْكَ، إِنَّ الْحَمْدَ وَالنِّعْمَةَ لَكَ وَالْمُلْكَ، لَا شَرِيكَ لَكَ";
+    static void showTalbiyah(Context c, boolean force, Runnable onDone) {
+        PlaybackService.start(c, ReminderScheduler.K_TALBIYAH, 7204, "لبيك اللهم لبيك 🕋", TALBIYAH, "", force);
+        if (onDone != null) onDone.run();
+    }
+
     static void showAdhkar(Context c, boolean morning, Runnable onDone) { showAdhkar(c, morning, false, onDone); }
 
     static void showAdhkar(Context c, boolean morning, boolean force, Runnable onDone) {
@@ -225,6 +231,9 @@ public final class PrayerScheduler {
                     if ("morning".equals(kind) || "evening".equals(kind)) {
                         async = true;
                         showAdhkar(c, "morning".equals(kind), pr::finish);
+                    } else if ("talbiyah".equals(kind)) {
+                        async = true;
+                        showTalbiyah(c, false, pr::finish);
                     } else if ("prefajr".equals(kind)) {
                         showWake(c, p.optString("name", ""), p.optString("text", ""));
                     } else if ("note".equals(kind)) {

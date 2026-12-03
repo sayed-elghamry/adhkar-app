@@ -59,6 +59,8 @@ public class ReminderPlugin extends Plugin {
         int k = call.getInt("kind", 0);
         if (k == ReminderScheduler.K_ADHAN)
             PlaybackService.start(getContext(), k, 7102, "تجربة الأذان", "بصوت الشيخ نصر الدين طوبار", "", true);
+        else if (k == ReminderScheduler.K_TALBIYAH)
+            PrayerScheduler.showTalbiyah(getContext(), true, null);
         else if (k == ReminderScheduler.K_MORNING || k == ReminderScheduler.K_EVENING)
             PrayerScheduler.showAdhkar(getContext(), k == ReminderScheduler.K_MORNING, true, null);
         else ReminderScheduler.showNow(getContext(), k, true, null);

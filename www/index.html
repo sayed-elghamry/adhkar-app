@@ -689,6 +689,30 @@ function oemTips(m){
   return '<b>عام:</b><ol><li>الإعدادات ← التطبيقات ← أذكار ← البطارية ← <b>غير مقيد / بلا قيود</b>.</li><li>إن وُجد خيار «التشغيل التلقائي» ففعّله.</li></ol>';
 }
 
+// التلبية: صوت «لبيك اللهم لبيك» بمواعيد ومدة يختارها المستخدم
+function tlbHtml(s){
+  var expired=s.tlb&&s.tlbUntil&&s.tlbUntil<=Date.now(),on=s.tlb&&!expired;
+  function hO(sel){var o='';for(var h=0;h<24;h++){var h12=h%12||12;o+='<option value="'+h+'"'+(h===sel?' selected':'')+'>'+ar(h12)+':'+ar('05')+' '+(h>=12?'م':'ص')+'</option>'}return o}
+  var ev=[[30,'كل نص ساعة'],[60,'كل ساعة'],[120,'كل ساعتين'],[180,'كل ٣ ساعات'],[360,'كل ٦ ساعات']];
+  var du=[[0,'دائمًا لحد ما أقفلها'],[1,'يوم واحد'],[3,'٣ أيام'],[7,'أسبوع'],[10,'١٠ أيام'],[15,'١٥ يوم'],[30,'شهر']];
+  var left=s.tlbUntil&&on?'<small class="sub" style="display:block">هتقفل لوحدها يوم '+esc(new Date(s.tlbUntil).toLocaleDateString(window.LANG==='en'?'en-GB':'ar-EG',{weekday:'long',day:'numeric',month:'long'}))+'</small>':'';
+  return '<div class="sw"><span>🕋 التلبية «لبيك اللهم لبيك»<small class="sub" style="display:block">'+(expired?'انتهت المدة اللي اخترتها، شغّلها تاني لو حبيت':'بصوت تلبية الحج والعمرة، مع إشعار')+'</small></span><input type="checkbox" id="sTlb" '+(on?'checked':'')+'></div>'+
+   (on?'<div class="sw"><span>تتكرر</span><select id="sTlbE">'+ev.map(function(x){return '<option value="'+x[0]+'"'+(x[0]===(s.tlbEvery||60)?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select></div>'+
+    '<div class="sw"><span>من الساعة</span><select id="sTlbF">'+hO(s.tlbFrom==null?8:s.tlbFrom)+'</select></div>'+
+    '<div class="sw"><span>إلى الساعة</span><select id="sTlbT">'+hO(s.tlbTo==null?22:s.tlbTo)+'</select></div>'+
+    '<div class="sw"><span>المدة'+left+'</span><select id="sTlbD">'+du.map(function(x){return '<option value="'+x[0]+'"'+(x[0]===(s.tlbDays|0)?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select></div>'+
+    '<div class="row" style="justify-content:flex-start"><button class="ghost" id="sTlbTest">جرّب التلبية</button></div>':'');
+}
+function bindTlb(s,syncTimes){
+  if(!$('sTlb'))return;
+  var until=function(){s.tlbUntil=s.tlbDays?Date.now()+s.tlbDays*864e5:0};
+  $('sTlb').onchange=function(){s.tlb=this.checked;if(s.tlb)until();persist();syncTimes();rerenderSettings()};
+  if($('sTlbE'))$('sTlbE').onchange=function(){s.tlbEvery=+this.value;persist();syncTimes()};
+  if($('sTlbF'))$('sTlbF').onchange=function(){s.tlbFrom=+this.value;persist();syncTimes()};
+  if($('sTlbT'))$('sTlbT').onchange=function(){s.tlbTo=+this.value;persist();syncTimes()};
+  if($('sTlbD'))$('sTlbD').onchange=function(){s.tlbDays=+this.value;until();persist();syncTimes();rerenderSettings()};
+  if($('sTlbTest'))$('sTlbTest').onclick=function(){if(Reminder&&Reminder.test)Reminder.test({kind:6}).catch(function(){});else{try{new Audio('talbiyah.mp3').play()}catch(e){}}};
+}
 function renderSettings(){
   var s=S.settings;
   function hourOpts(sel){var o='';for(var h=0;h<24;h++){var h12=h%12||12;o+='<option value="'+h+'"'+(h===sel?' selected':'')+'>'+ar(h12)+':'+ar('00')+' '+(h>=12?'م':'ص')+'</option>'}return o}
@@ -722,6 +746,7 @@ function renderSettings(){
     '<div class="sw"><span>المناسبات الهجرية<small class="sub" style="display:block">عاشوراء، العشر الأوائل وعرفة، رمضان والعشر الأواخر، العيدين، وست من شوال</small></span><input type="checkbox" id="sOcc" '+(s.occ!==false?'checked':'')+'></div>'+
     '<div class="sw"><span>منبّه السحور في رمضان<small class="sub" style="display:block">قبل أذان الفجر بـ٤٥ دقيقة</small></span><input type="checkbox" id="sSuhoor" '+(s.suhoor!==false?'checked':'')+'></div>'+
     '<div class="sw"><span>تذكير الصيام<small class="sub" style="display:block">ليلة الاثنين والخميس والأيام البيض، الساعة ٩ مساءً</small></span><input type="checkbox" id="sFast" '+(s.fast!==false?'checked':'')+'></div>'+
+    tlbHtml(s)+
     '<div class="row" style="justify-content:flex-start"><button class="ghost" id="testAdhan">جرّب الأذان</button></div>'+
    '</div>'+
    '<div class="card"><b style="font-size:18px">المظهر</b>'+
@@ -763,6 +788,7 @@ function renderSettings(){
   $('sStep').onchange=function(){s.step=+this.value;persist();syncNative().then(rerenderSettings)};
   function syncTimes(){if(window.Prayer&&window.adhan)Prayer.sync(pctx())}
   bind('sMorn','mAlarm',syncTimes);
+  bindTlb(s,syncTimes);
   bind('sAdhan','adhan',syncTimes);bind('sDuha','duha',syncTimes);bind('sFri','friday',syncTimes);bind('sFast','fast',syncTimes);bind('sOcc','occ',syncTimes);$('sHAdj').onchange=function(){s.hijriAdj=+this.value;persist();syncTimes();rerenderSettings()};bind('sSuhoor','suhoor',syncTimes);
   $('sPreFajr').onchange=function(){s.preFajr=+this.value;persist();syncTimes()};
   $('sDuhaMin').onchange=function(){s.duhaMin=+this.value;persist();syncTimes()};

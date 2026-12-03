@@ -104,7 +104,8 @@ public final class SoundPlayer {
                 : kind == ReminderScheduler.K_HAWQALA ? R.raw.hawqala
                 : kind == ReminderScheduler.K_MORNING ? R.raw.morning
                 : kind == ReminderScheduler.K_EVENING ? R.raw.evening
-                : kind == ReminderScheduler.K_ADHAN ? R.raw.adhan : R.raw.salawat;
+                : kind == ReminderScheduler.K_ADHAN ? R.raw.adhan
+                : kind == ReminderScheduler.K_TALBIYAH ? R.raw.talbiyah : R.raw.salawat;
             AssetFileDescriptor afd = c.getResources().openRawResourceFd(res);
             mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
             afd.close();

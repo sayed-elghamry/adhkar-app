@@ -744,6 +744,7 @@ function renderSettings(){
   function mOpts(sel,a,b,st){var o='';for(var m=a;m<=b;m+=st)o+='<option value="'+m+'"'+(m===sel?' selected':'')+'>'+ar(m)+' دقيقة</option>';return o}
   html+='<div class="card"><b style="font-size:18px">الأذان والتذكيرات</b>'+
     '<div class="sw"><span>صوت الأذان عند كل صلاة<small class="sub" style="display:block">بصوت الشيخ نصر الدين طوبار، للصلوات المفعّلة في «المواقيت»</small></span><input type="checkbox" id="sAdhan" '+(s.adhan!==false?'checked':'')+'></div>'+
+    '<div class="sw"><span>تنبيه قبل كل صلاة<small class="sub" style="display:block">إشعار «أقل من ٥ دقائق تفصل عن موعد صلاة …» للصلوات المفعّلة</small></span><select id="sPrePr">'+[[0,'مقفول'],[5,'قبلها بـ٥ دقائق'],[10,'قبلها بـ١٠ دقائق'],[15,'قبلها بـ١٥ دقيقة']].map(function(x){var v=s.prePrayer==null?5:s.prePrayer;return '<option value="'+x[0]+'"'+(x[0]===v?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select></div>'+
     '<div class="sw"><span>منبّه قبل الفجر<small class="sub" style="display:block">بنغمة منبّه الهاتف ليوقظك قبل الأذان</small></span><select id="sPreFajr">'+[[0,'مقفول'],[5,'قبلها بـ٥ دقائق'],[10,'قبلها بـ١٠ دقائق'],[15,'قبلها بـ١٥ دقيقة']].map(function(x){return '<option value="'+x[0]+'"'+((s.preFajr||0)===x[0]?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select></div>'+
     '<div class="sw"><span>تذكير صلاة الضحى</span><input type="checkbox" id="sDuha" '+(s.duha!==false?'checked':'')+'></div>'+
     '<div class="sw"><span>بعد الشروق بـ</span><select id="sDuhaMin">'+mOpts(s.duhaMin==null?20:s.duhaMin,15,60,5)+'</select></div>'+
@@ -796,6 +797,7 @@ function renderSettings(){
   bind('sMorn','mAlarm',syncTimes);
   bindTlb(s,syncTimes);
   bind('sAdhan','adhan',syncTimes);bind('sDuha','duha',syncTimes);bind('sFri','friday',syncTimes);bind('sFast','fast',syncTimes);bind('sOcc','occ',syncTimes);$('sHAdj').onchange=function(){s.hijriAdj=+this.value;persist();syncTimes();rerenderSettings()};bind('sSuhoor','suhoor',syncTimes);
+  $('sPrePr').onchange=function(){s.prePrayer=+this.value;persist();syncTimes()};
   $('sPreFajr').onchange=function(){s.preFajr=+this.value;persist();syncTimes()};
   $('sDuhaMin').onchange=function(){s.duhaMin=+this.value;persist();syncTimes()};
   $('sTheme').onchange=function(){s.theme=this.value;persist();applyLook()};

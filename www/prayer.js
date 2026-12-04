@@ -104,6 +104,14 @@
     ['مونتريال', 45.5017, -73.5673, 'CA'], ['سيدني', -33.8688, 151.2093, 'AU']
   ];
 
+  // نص إشعار دخول الوقت لكل صلاة
+  var ADHAN_TXT = {
+    fajr: 'ابدأ يومك بين يدي الله. «ركعتا الفجر خيرٌ من الدنيا وما فيها» (رواه مسلم)',
+    dhuhr: 'استرح من عناء يومك بالصلاة. «أرِحنا بها يا بلال» (رواه أبو داود)',
+    asr: 'حافظ على الصلاة الوسطى. «من صلى البردين دخل الجنة» (متفق عليه)',
+    maghrib: 'بادر بصلاة المغرب. «لا تزال أمتي بخير ما لم يؤخروا المغرب حتى تشتبك النجوم» (رواه أبو داود)',
+    isha: 'اجعل ختام يومك بين يدي الرحمن. «من صلى العشاء في جماعة فكأنما قام نصف الليل» (رواه مسلم)'
+  };
   var ctx = null;
   function P() {
     var S = ctx.S;
@@ -189,7 +197,10 @@
       var day = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i, 12);
       var t = timesFor(loc, day);
       if (p.on && p.lat != null) ALARMABLE.forEach(function (k) {
-        if (p.alarms[k] && t[k].getTime() > now) list.push({ t: t[k].getTime(), name: NAMES[k] });
+        if (p.alarms[k] && t[k].getTime() > now) list.push({ t: t[k].getTime(), name: NAMES[k], text: ADHAN_TXT[k] });
+        // تنبيه قبل الصلاة بدقائق (افتراضي ٥)
+        var pre = st.prePrayer == null ? 5 : st.prePrayer, pt = t[k].getTime() - pre * 60000;
+        if (pre && p.alarms[k] && pt > now) list.push({ t: pt, kind: 'note', id: 7, name: NAMES[k] + ' ⏳', text: 'أقل من ' + AR(pre) + ' دقائق تفصل عن موعد صلاة ' + NAMES[k], open: 'times' });
       });
       var mt = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i, Math.floor(mAt / 60), mAt % 60).getTime();
       if (mOn && mt > now) list.push({ t: mt, name: 'أذكار الصباح', kind: 'morning' });

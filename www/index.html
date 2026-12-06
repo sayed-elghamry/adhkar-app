@@ -117,6 +117,7 @@ nav button.on{color:var(--green);font-weight:700}
 <script src="capacitor.js"></script>
 <script src="adhan.umd.min.js"></script>
 <script src="prayer.js"></script>
+<script src="extras.js"></script>
 <script>
 (function(){
 'use strict';
@@ -430,11 +431,13 @@ function renderNav(){
 window.__onBack=function(){
   try{
     if(tab==='quran'&&quranMod&&quranMod.back&&quranMod.back())return true;
+    if(tab==='more'&&window.Extras&&Extras.back())return true;
     if(tab!=='home'){document.body.classList.remove('reading');go('home');return true}
   }catch(e){}
   return false;
 };
-function go(t){if(tab==='times'&&t!=='times'&&window.Prayer)Prayer.leave();tab=t;window.scrollTo(0,0);render()}
+var moreOpen=null;
+function go(t,sub){if(tab==='times'&&t!=='times'&&window.Prayer)Prayer.leave();if(tab==='more'&&t!=='more'&&window.Extras)Extras.leave();moreOpen=sub||null;tab=t;window.scrollTo(0,0);render()}
 function pctx(){return {S:S,persist:persist,view:view,R:Reminder}}
 
 var awake=null;
@@ -446,6 +449,7 @@ function render(){
   if(tab==='home')renderHome();
   else if(tab==='quran')renderQuran();
   else if(tab==='times')renderTimes();
+  else if(tab==='more'){if(window.Extras)Extras.show({S:S,persist:persist,view:view,R:Reminder,go:go,tab:function(){return tab}},moreOpen);moreOpen=null}
   else if(tab==='adhkar')renderAdhkar();
   else renderSettings();
 }
@@ -567,6 +571,7 @@ function renderHome(){
     '<div class="row" style="justify-content:flex-start;gap:8px"><button class="ghost" id="wRead">متابعة القراءة</button><button class="ghost" id="wNew">ختمة جديدة</button></div></div>'+
    '<div class="card"><div class="ayah">﴿ إِنَّ اللَّهَ وَمَلَائِكَتَهُ يُصَلُّونَ عَلَى النَّبِيِّ ۚ يَا أَيُّهَا الَّذِينَ آمَنُوا صَلُّوا عَلَيْهِ وَسَلِّمُوا تَسْلِيمًا ﴾</div></div>'+
    (function(){var np=window.Prayer&&window.adhan?Prayer.next(pctx()):null;return '<div class="card"><div class="row"><span>'+(np?'🕌 الصلاة القادمة: <b>'+esc(np.name)+'</b> '+esc(np.time):'🕌 مواقيت الصلاة واتجاه القبلة')+'</span><button class="ghost" id="goTimes">'+(np?'المواقيت والقبلة':'اختر مدينتك')+'</button></div></div>'})()+
+   '<div class="card"><div class="row"><b>🧰 المزيد</b><button class="ghost" id="goMore">الكل</button></div><div class="chips" style="margin-top:8px">'+[['umrah','🕋 العمرة والحج'],['count','🔄 عدّاد الأشواط'],['salah','✅ صلواتي'],['asma','✨ الأسماء الحسنى'],['ruqyah','🤲 الرقية'],['zakat','💰 الزكاة']].map(function(x){return '<button class="chip" data-more="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div></div>'+
    '<div class="card"><div class="row"><span class="sub" id="nextTxt">'+esc(nextReminderText())+'</span><button class="ghost" id="testRem">جرّب التنبيه</button></div></div>';
   if($('getUpd'))$('getUpd').onclick=function(){Reminder.openUrl({url:UPD.url})};
   if($('muteCard'))drawMute();
@@ -588,6 +593,8 @@ function renderHome(){
   };
   $('testRem').onclick=testReminder;
   $('goTimes').onclick=function(){go('times')};
+  $('goMore').onclick=function(){go('more')};
+  Array.prototype.forEach.call(view.querySelectorAll('[data-more]'),function(b){b.onclick=function(){go('more',b.getAttribute('data-more'))}});
   function W(){S.wird=S.wird||{target:20,days:{},kh:{pages:{}}};return S.wird}
   $('wTgt').onclick=function(){var o=[5,10,20,40],x=W(),i=o.indexOf(x.target);x.target=o[(i+1)%o.length];persist();renderHome()};
   $('wRead').onclick=function(){go('quran')};

@@ -79,6 +79,7 @@ body.reading header,body.reading nav{display:none}
 .th .ft{display:flex;align-items:center;gap:8px;padding:10px 12px}
 .th .ft div{flex:1}.th .ft b{display:block;font:700 15px 'Tajawal'}.th .ft small{color:var(--muted);font-size:12px}
 .q-page.dk .q-sura{color:inherit;border-color:#8a7440}.q-page.dk .q-foot{color:inherit;opacity:.7}
+.hifz .ay:not(.rev):not(.cur){filter:blur(7px);opacity:.55}.hifz .ay.cur:not(.rev){filter:blur(4px)}
 .ay.cur{background:rgba(233,178,60,.35);border-radius:6px}
 .rc-bar{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 74px);z-index:25;background:var(--card);border:1px solid var(--gold);border-radius:16px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 body.reading .rc-bar{bottom:calc(env(safe-area-inset-bottom) + 10px)}
@@ -214,7 +215,9 @@ function renderPage(m) {
   mountPlayer(mAy, mNext);
   if (PL.on && PL.list[PL.i] && !PL.list[PL.i].bsm) hl(PL.list[PL.i].a.key);
   // لمس آية: استمع من هنا أو تفسيرها
+  if (Q().hide) pg.classList.add('hifz');
   pg.querySelectorAll('.ay[data-k]').forEach((sp) => sp.onclick = () => {
+    if (Q().hide && !sp.classList.contains('rev')) { pg.querySelectorAll('.ay[data-k="' + sp.dataset.k + '"]').forEach((e) => e.classList.add('rev')); return; }
     const k = sp.dataset.k, a = mAy().find((x) => x.key === k); if (!a) return;
     if (!PL.playing) hl(k);
     const el = sheet('<h3>سورة ' + esc(a.surah.nameAr) + ' · آية ' + AR(a.number) + '</h3><div class="row" style="justify-content:center;gap:8px;margin-top:8px"><button class="pri" id="ayPlay">🔊 استمع من هنا</button><button class="ghost" id="ayTaf">📖 تفسيرها</button></div>');
@@ -472,12 +475,13 @@ function mountPlayer(getAyahs, nextPage) {
     const dl = recSt && recSt.running && recSt.folder === f;
     bar.innerHTML = '<div class="r1"><button class="pb" id="rcPlay">' + (PL.playing ? '⏸' : '▶') + '</button>' +
       '<select id="rcSel">' + RECITERS.map((r) => '<option value="' + r[0] + '"' + (r[0] === rec()[0] ? ' selected' : '') + '>' + r[1] + '</option>').join('') + '</select>' +
-      '<button class="q-btn" id="rcFrom">من آية</button><button class="q-btn" id="rcX">✕</button></div>' +
+      '<button class="q-btn" id="rcHifz" title="الحفظ">🔁' + ((Q().rep || 1) > 1 ? AR(Q().rep) : '') + '</button><button class="q-btn" id="rcFrom">من آية</button><button class="q-btn" id="rcX">✕</button></div>' +
       '<div class="lb"><span>' + (it ? (it.bsm ? 'البسملة' : 'سورة ' + esc(sn.nameAr) + ' · آية ' + AR(it.a.number)) : '') + '</span>' +
       (R() && R().audioDownload && sn ? (dl ? '<span>جارٍ التنزيل ' + AR(recSt.done) + '/' + AR(recSt.total) + ' <button id="rcStop">إيقاف</button></span>'
         : (recSt && recSt.failed > 0 && recSt.folder === f ? '<span style="color:#c0392b">⚠ تعذّر تنزيل ' + AR(recSt.failed) + '</span> ' : '') + '<button id="rcDl">' + (have >= names.length ? '✓ السورة محفوظة' : loc && it && loc.set.has(it.n + '.mp3') ? '✓ محفوظة · ⬇ تنزيل' : '⬇ تنزيل') + '</button>') : '') + '</div>';
     bar.querySelector('#rcPlay').onclick = () => { if (PL.playing) { PL.audio.pause(); PL.playing = false; draw(); } else playAt(PL.i); };
     bar.querySelector('#rcX').onclick = () => { stopAudio(); bar.remove(); hl(null); };
+    bar.querySelector('#rcHifz').onclick = () => hifzSheet(draw);
     bar.querySelector('#rcFrom').onclick = () => {
       const el = sheet('<h3>ابدأ التلاوة من آية</h3>' + PL.list.filter((x) => !x.bsm).map((x) => '<div data-pk="' + x.a.key + '" style="padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer"><b style="color:var(--gold)">' + AR(x.a.number) + '</b> · <span style="font-family:\'KFGQPC HAFS Uthmanic Script\',serif;font-size:18px">' + esc(x.a.render({ marks: false }).split(' ').slice(0, 6).join(' ')) + '…</span></div>').join(''));
       el.querySelectorAll('[data-pk]').forEach((d) => d.onclick = () => { el.remove(); const j = PL.list.findIndex((x) => !x.bsm && x.a.key === d.dataset.pk); if (j >= 0) playAt(j); });
@@ -498,7 +502,11 @@ function mountPlayer(getAyahs, nextPage) {
       PL.audio = new Audio();
       PL.audio.onended = () => {
         if (!document.getElementById('rcBar')) { PL.playing = false; return; }
+        // وضع الحفظ: تكرار الآية، ثم تكرار الصفحة لو مختار
+        const cur = PL.list[PL.i];
+        if (cur && !cur.bsm && PL.repLeft > 0) { PL.repLeft--; PL.audio.currentTime = 0; PL.audio.play().catch(() => {}); draw(); return; }
         if (PL.i + 1 < PL.list.length) playAt(PL.i + 1);
+        else if (Q().loopPage) playAt(0);
         else { PL.playing = false; PL.cont = true; nextPage(); }
       };
       PL.audio.onerror = () => {
@@ -508,6 +516,7 @@ function mountPlayer(getAyahs, nextPage) {
         PL.playing = false; const b = document.getElementById('rcBar'); if (b) { const l = b.querySelector('.lb span'); if (l) l.textContent = 'تعذّر التشغيل، تأكد من الإنترنت'; b.querySelector('#rcPlay').textContent = '▶'; } };
     }
     PL.i = i; const it = PL.list[i]; if (!it) return;
+    PL.repLeft = it.bsm ? 0 : Math.max(0, (Q().rep || 1) - 1);
     hl(it.bsm ? null : it.a.key);
     PL.audio.src = ayUrl(it.n); PL.audio.play().then(() => { PL.playing = true; draw(); }).catch(() => { PL.playing = false; draw(); });
     draw();
@@ -542,6 +551,23 @@ function dlSheet(it, sn, names, f, draw, poll) {
     const Li = L.filter((n) => loc.iset.has(n + '.mp3')), Lp = L.filter((n) => loc.pset.has(n + '.mp3'));
     Promise.all([Li.length ? R().audioDelete({ folder: f, names: Li, pub: false }) : 0, Lp.length ? R().audioDelete({ folder: f, names: Lp, pub: true }) : 0]).then(() => refreshRec()).then(draw).catch(() => {}); });
   el.querySelector('#dlX').onclick = () => el.remove();
+}
+// وضع الحفظ: تكرار كل آية، تكرار الصفحة، وإخفاء النص للتسميع (عرض فقط، النص نفسه لا يتغير)
+function hifzSheet(draw) {
+  const q = Q(), rep = q.rep || 1;
+  const el = sheet('<h3>🔁 وضع الحفظ</h3>' +
+    '<div class="sub" style="margin:6px 0">كرر كل آية:</div><div class="row" style="justify-content:flex-start;gap:6px;flex-wrap:wrap">' +
+    [1, 3, 5, 7, 10, 20].map((n) => '<button class="' + (n === rep ? 'pri' : 'ghost') + '" data-rep="' + n + '">' + (n === 1 ? 'مرة واحدة' : AR(n) + ' مرات') + '</button>').join('') + '</div>' +
+    '<label class="sw" style="cursor:pointer"><span>كرر الصفحة كلها بدل ما ينتقل للي بعدها</span><input type="checkbox" id="hzLoop" ' + (q.loopPage ? 'checked' : '') + '></label>' +
+    '<label class="sw" style="cursor:pointer"><span>إخفاء الآيات للتسميع (مصحف المدينة)<small class="sub" style="display:block">المس الآية عشان تكشفها</small></span><input type="checkbox" id="hzHide" ' + (q.hide ? 'checked' : '') + '></label>' +
+    '<div class="row" style="margin-top:10px"><button class="ghost" id="hzX">تمام</button></div>');
+  el.querySelectorAll('[data-rep]').forEach((b) => b.onclick = () => { q.rep = +b.dataset.rep; PL.repLeft = Math.min(PL.repLeft || 0, q.rep - 1); ctx.persist(); el.remove(); draw(); hifzSheet(draw); });
+  el.querySelector('#hzLoop').onchange = (e) => { q.loopPage = e.target.checked; ctx.persist(); };
+  el.querySelector('#hzHide').onchange = (e) => {
+    q.hide = e.target.checked; ctx.persist();
+    document.querySelectorAll('.q-page').forEach((p) => { p.classList.toggle('hifz', q.hide); if (!q.hide) p.querySelectorAll('.ay.rev').forEach((x) => x.classList.remove('rev')); });
+  };
+  el.querySelector('#hzX').onclick = () => el.remove();
 }
 // تلوين الآية الجارية في مصحف المدينة (الشمرلي صور لا نرسم عليها)
 function hl(key) {
@@ -996,3 +1022,12 @@ export function openSurah(c, n) {
     return show(c);
   });
 }
+
+// للرقية: نص الآيات من المصحف نفسه ورابط تلاوتها بالقارئ المختار
+export async function verses(c, keys) {
+  if (!ctx) ctx = c;
+  const m = await mushaf();
+  await refreshRec();
+  return keys.map((k) => { const [s0, a0] = k.split(':').map(Number); const a = m.ayah(s0, a0); return { key: k, text: a.render({ marks: true }), url: ayUrl(ayName(s0, a0)) }; });
+}
+export function reciterName(c) { if (!ctx) ctx = c; return rec()[1]; }

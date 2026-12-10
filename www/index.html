@@ -79,6 +79,7 @@ nav button.on{color:var(--green);font-weight:700}
 .sw:last-child{border:none}
 .sw input[type=checkbox]{width:22px;height:22px;accent-color:var(--green)}
 .sw select{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:6px 8px;font:500 14px 'Tajawal'}
+select{max-width:100%;min-width:0;text-overflow:ellipsis}
 .chk{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
 .chk:last-child{border:none}
 .chk .dot{flex:0 0 26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font:700 14px 'Tajawal';background:var(--warn)}
@@ -99,7 +100,7 @@ nav button.on{color:var(--green);font-weight:700}
 <body>
 <div class="wrap">
   <header>
-    <h1>أذكار</h1>
+    <h1>أذكار المؤمن</h1>
     <p class="ayah" style="background:none;border:0;padding:0;margin:2px 0 0;font-size:13px">﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾</p>
     <button id="langBtn" data-noi18n style="position:absolute;top:12px;inset-inline-end:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:4px 10px;font:600 12px Tajawal,sans-serif"></button>
   </header>

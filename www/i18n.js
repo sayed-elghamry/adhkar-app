@@ -10,7 +10,7 @@
   var P = { 'الفجر': 'Fajr', 'الشروق': 'Sunrise', 'الظهر': 'Dhuhr', 'العصر': 'Asr', 'المغرب': 'Maghrib', 'العشاء': 'Isha' };
   var D = {
     // عام والتبويبات
-    'أذكار': 'Adhkar', 'الرئيسية': 'Home', 'الأذكار': 'Adhkar', 'المصحف': 'Quran', 'المواقيت': 'Prayer times', 'الإعدادات': 'Settings',
+    'أذكار': 'Adhkar', 'أذكار المؤمن': 'Adhkar Al-Mumin', 'الرئيسية': 'Home', 'الأذكار': 'Adhkar', 'المصحف': 'Quran', 'المواقيت': 'Prayer times', 'الإعدادات': 'Settings',
     'إعادة': 'Reset', 'تغيير': 'Change', 'إضافة': 'Add', 'حذف': 'Delete', 'إلغاء': 'Cancel', 'إغلاق': 'Close', 'تمام': 'OK', 'بعدين': 'Later',
     'اختيار': 'Choose', 'بحث': 'Search', 'انتقال': 'Go', 'مسح': 'Clear', 'سماح': 'Allow', 'تفعيل': 'Enable', 'استثناء': 'Exempt', 'إيقاف': 'Stop',
     'عدّ': 'Count', 'تم، جزاك الله خيرًا': 'Done, may Allah reward you',

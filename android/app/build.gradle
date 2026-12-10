@@ -1,10 +1,14 @@
 apply plugin: 'com.android.application'
 
+// نسخة جوجل بلاي تُبنى بـ -Pplay ويكون لها معرّف دائم خاص بها.
+// النسخة التجريبية (APK) تحتفظ بالمعرّف القديم حتى تتحدّث فوق المثبّتة على الموبايل.
+def isPlay = project.hasProperty('play')
+
 android {
     namespace = "com.adhkar.salawat"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.adhkar.salawat"
+        applicationId isPlay ? "com.elghamry.adhkar" : "com.adhkar.salawat"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode System.getenv("GITHUB_RUN_NUMBER") ? System.getenv("GITHUB_RUN_NUMBER").toInteger() : 1
@@ -24,12 +28,25 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        // مفتاح الرفع على جوجل بلاي: الملف محفوظ في المستودع مشفّرًا،
+        // وكلمة سره في GitHub Secrets باسم RELEASE_KEY_PASSWORD فقط.
+        release {
+            storeFile file('release-upload.p12')
+            storeType 'pkcs12'
+            storePassword System.getenv('RELEASE_KEY_PASSWORD') ?: ''
+            keyAlias 'upload'
+            keyPassword System.getenv('RELEASE_KEY_PASSWORD') ?: ''
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
+            resValue "bool", "play_build", "false"
         }
         release {
+            // -PnoSign: بناء تجريبي للتأكد من سلامة الكود من غير مفتاح
+            signingConfig project.hasProperty('noSign') ? null : signingConfigs.release
+            resValue "bool", "play_build", "true"
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

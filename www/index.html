@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>أذكار</title>
+<title>أذكار المؤمن</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -792,7 +792,7 @@ function renderSettings(){
     (NATIVE?'':'<div class="sw"><span>إشعارات المتصفح (إن سمح بها)</span><input type="checkbox" id="sNotif" '+(s.notif?'checked':'')+'></div>')+
    '</div>'+
    (NATIVE?'':'<div class="card sub" style="line-height:1.9"><b style="color:var(--ink)">ملاحظة</b><br>في المتصفح يعمل التنبيه ما دامت الصفحة مفتوحة. ثبّت تطبيق أندرويد ليصلك والهاتف مقفل.</div>')+
-   (NATIVE&&NS&&NS.versionName?'<div class="card"><div class="row"><span>إصدار التطبيق: '+esc(NS.versionName)+'</span><button class="ghost" id="chkUpd">'+(UPD?'تحميل النسخة الجديدة':'التحقق من التحديث')+'</button></div></div>':'')+
+   (NATIVE&&NS&&NS.versionName?'<div class="card"><div class="row"><span>إصدار التطبيق: '+esc(NS.versionName)+'</span>'+(NS.play?'':'<button class="ghost" id="chkUpd">'+(UPD?'تحميل النسخة الجديدة':'التحقق من التحديث')+'</button>')+'</div><div class="row"><a href="https://sayed-elghamry.github.io/adhkar-app/privacy.html" target="_blank" rel="noopener" style="color:inherit">سياسة الخصوصية</a></div></div>':'')+
    displaySettingsHtml()+
    '<div class="card"><div class="row"><span>مسح بيانات العدّاد</span><button class="ghost" id="wipe">مسح</button></div></div>';
   view.innerHTML=html;
@@ -859,7 +859,7 @@ document.addEventListener('visibilitychange',function(){
 /* ---------- التحقق من وجود نسخة جديدة (مرة يوميًا) ---------- */
 var UPD=null, RELEASES='https://api.github.com/repos/sayed-elghamry/adhkar-app/releases/latest';
 function checkUpdate(force){
-  if(!NATIVE||!NS||!NS.versionCode)return;
+  if(!NATIVE||!NS||!NS.versionCode||NS.play)return; // نسخة جوجل بلاي تتحدّث من المتجر فقط
   var last=+(sGet('upd.last')||0);
   var cached=load('upd.info',null);
   function apply(info){

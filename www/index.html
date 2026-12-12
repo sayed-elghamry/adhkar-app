@@ -862,10 +862,12 @@ document.addEventListener('visibilitychange',function(){
 });
 
 /* ---------- مشاركة التطبيق ---------- */
-var PLAY_URL='https://play.google.com/store/apps/details?id=com.elghamry.adhkar', WEB_URL='https://sayed-elghamry.github.io/adhkar-app/';
+var PLAY_URL='https://play.google.com/store/apps/details?id=com.elghamry.adhkar', WEB_URL='https://sayed-elghamry.github.io/adhkar-app/', APK_URL='https://github.com/sayed-elghamry/adhkar-app/releases/latest/download/adhkar.apk';
 function shareApp(){
   var title='أذكار المؤمن';
-  var text='تطبيق «أذكار المؤمن» 🤍\nأذكار الصباح والمساء، المصحف، مواقيت الصلاة والأذان، وتذكير بالصلاة على النبي ﷺ. مجاني وبدون إعلانات.\n\nأندرويد (جوجل بلاي): '+PLAY_URL+'\nآيفون والمتصفح: '+WEB_URL;
+  // نسخة المتجر تشارك رابط جوجل بلاي، والنسخة المباشرة تشارك رابط تحميل ملف التطبيق
+  var android=(NATIVE&&NS&&NS.play)?'أندرويد (جوجل بلاي): '+PLAY_URL:'أندرويد (تحميل مباشر): '+APK_URL;
+  var text='تطبيق «أذكار المؤمن» 🤍\nأذكار الصباح والمساء، المصحف، مواقيت الصلاة والأذان، وتذكير بالصلاة على النبي ﷺ. مجاني وبدون إعلانات.\n\n'+android+'\nآيفون والمتصفح: '+WEB_URL;
   if(NATIVE&&Reminder&&Reminder.shareText){Reminder.shareText({title:title,text:text}).catch(function(){});return}
   if(navigator.share){navigator.share({title:title,text:text}).catch(function(){});return}
   try{navigator.clipboard.writeText(text).then(function(){alert('تم نسخ رابط التطبيق، الصقه في أي محادثة')})}catch(e){prompt('انسخ الرابط:',text)}

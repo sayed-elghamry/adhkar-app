@@ -347,6 +347,18 @@ public class ReminderPlugin extends Plugin {
         call.resolve();
     }
 
+    @PluginMethod
+    public void shareText(PluginCall call) {
+        Intent send = new Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_SUBJECT, call.getString("title", ""))
+            .putExtra(Intent.EXTRA_TEXT, call.getString("text", ""));
+        Intent chooser = Intent.createChooser(send, call.getString("title", ""));
+        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        start(chooser);
+        call.resolve();
+    }
+
     private void openNotificationSettingsInternal() {
         Intent i;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

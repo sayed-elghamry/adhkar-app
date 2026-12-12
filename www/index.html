@@ -574,7 +574,9 @@ function renderHome(){
    '<div class="card"><div class="ayah">﴿ إِنَّ اللَّهَ وَمَلَائِكَتَهُ يُصَلُّونَ عَلَى النَّبِيِّ ۚ يَا أَيُّهَا الَّذِينَ آمَنُوا صَلُّوا عَلَيْهِ وَسَلِّمُوا تَسْلِيمًا ﴾</div></div>'+
    (function(){var np=window.Prayer&&window.adhan?Prayer.next(pctx()):null;return '<div class="card"><div class="row"><span>'+(np?'🕌 الصلاة القادمة: <b>'+esc(np.name)+'</b> '+esc(np.time):'🕌 مواقيت الصلاة واتجاه القبلة')+'</span><button class="ghost" id="goTimes">'+(np?'المواقيت والقبلة':'اختر مدينتك')+'</button></div></div>'})()+
    '<div class="card"><div class="row"><b>🧰 المزيد</b><button class="ghost" id="goMore">الكل</button></div><div class="chips" style="margin-top:8px">'+[['umrah','🕋 العمرة والحج'],['count','🔄 عدّاد الأشواط'],['salah','✅ صلواتي'],['asma','✨ الأسماء الحسنى'],['ruqyah','🤲 الرقية'],['zakat','💰 الزكاة']].map(function(x){return '<button class="chip" data-more="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div></div>'+
-   '<div class="card"><div class="row"><span class="sub" id="nextTxt">'+esc(nextReminderText())+'</span><button class="ghost" id="testRem">جرّب التنبيه</button></div></div>';
+   '<div class="card"><div class="row"><span class="sub" id="nextTxt">'+esc(nextReminderText())+'</span><button class="ghost" id="testRem">جرّب التنبيه</button></div></div>'+
+   '<div class="card"><div class="row"><span>🤍 شارك التطبيق مع أحبابك، والدال على الخير كفاعله</span><button class="pri" id="shareApp" style="flex:0 0 auto">📤 مشاركة</button></div></div>';
+  if($('shareApp'))$('shareApp').onclick=shareApp;
   if($('getUpd'))$('getUpd').onclick=function(){Reminder.openUrl({url:UPD.url})};
   if($('muteCard'))drawMute();
   if($('fixSetup'))$('fixSetup').onclick=function(){go('settings')};
@@ -793,7 +795,7 @@ function renderSettings(){
     (NATIVE?'':'<div class="sw"><span>إشعارات المتصفح (إن سمح بها)</span><input type="checkbox" id="sNotif" '+(s.notif?'checked':'')+'></div>')+
    '</div>'+
    (NATIVE?'':'<div class="card sub" style="line-height:1.9"><b style="color:var(--ink)">ملاحظة</b><br>في المتصفح يعمل التنبيه ما دامت الصفحة مفتوحة. ثبّت تطبيق أندرويد ليصلك والهاتف مقفل.</div>')+
-   (NATIVE&&NS&&NS.versionName?'<div class="card"><div class="row"><span>إصدار التطبيق: '+esc(NS.versionName)+'</span>'+(NS.play?'':'<button class="ghost" id="chkUpd">'+(UPD?'تحميل النسخة الجديدة':'التحقق من التحديث')+'</button>')+'</div><div class="row"><a href="https://sayed-elghamry.github.io/adhkar-app/privacy.html" target="_blank" rel="noopener" style="color:inherit">سياسة الخصوصية</a></div></div>':'')+
+   (NATIVE&&NS&&NS.versionName?'<div class="card"><div class="row"><span>إصدار التطبيق: '+esc(NS.versionName)+'</span>'+(NS.play?'':'<button class="ghost" id="chkUpd">'+(UPD?'تحميل النسخة الجديدة':'التحقق من التحديث')+'</button>')+'</div><div class="row"><a href="https://sayed-elghamry.github.io/adhkar-app/privacy.html" target="_blank" rel="noopener" style="color:inherit">سياسة الخصوصية</a><button class="ghost" id="shareApp2">مشاركة التطبيق</button></div></div>':'')+
    displaySettingsHtml()+
    '<div class="card"><div class="row"><span>مسح بيانات العدّاد</span><button class="ghost" id="wipe">مسح</button></div></div>';
   view.innerHTML=html;
@@ -831,6 +833,7 @@ function renderSettings(){
     $('fixExact').onclick=function(){Reminder.openExactAlarmSettings().catch(function(){})};
     $('fixBatt').onclick=function(){Reminder.requestIgnoreBattery().catch(function(){})};
     $('openAuto').onclick=function(){Reminder.openAutostart().catch(function(){})};
+    if($('shareApp2'))$('shareApp2').onclick=shareApp;
     if($('chkUpd'))$('chkUpd').onclick=function(){
       if(UPD){Reminder.openUrl({url:UPD.url});return}
       var b=this;b.textContent='جارٍ التحقق…';checkUpdate(true);
@@ -856,6 +859,16 @@ document.addEventListener('visibilitychange',function(){
   if(NATIVE)refreshNative().then(syncDisplay).then(function(){syncTlb()}).then(function(){if(tab==='settings'||tab==='home')rerenderSettings()});
   else if(tab==='home')renderHome(); // تحديث العدّاد عند بداية يوم جديد
 });
+
+/* ---------- مشاركة التطبيق ---------- */
+var PLAY_URL='https://play.google.com/store/apps/details?id=com.elghamry.adhkar', WEB_URL='https://sayed-elghamry.github.io/adhkar-app/';
+function shareApp(){
+  var title='أذكار المؤمن';
+  var text='تطبيق «أذكار المؤمن» 🤍\nأذكار الصباح والمساء، المصحف، مواقيت الصلاة والأذان، وتذكير بالصلاة على النبي ﷺ. مجاني وبدون إعلانات.\n\nأندرويد (جوجل بلاي): '+PLAY_URL+'\nآيفون والمتصفح: '+WEB_URL;
+  if(NATIVE&&Reminder&&Reminder.shareText){Reminder.shareText({title:title,text:text}).catch(function(){});return}
+  if(navigator.share){navigator.share({title:title,text:text}).catch(function(){});return}
+  try{navigator.clipboard.writeText(text).then(function(){alert('تم نسخ رابط التطبيق، الصقه في أي محادثة')})}catch(e){prompt('انسخ الرابط:',text)}
+}
 
 /* ---------- التحقق من وجود نسخة جديدة (مرة يوميًا) ---------- */
 var UPD=null, RELEASES='https://api.github.com/repos/sayed-elghamry/adhkar-app/releases/latest';

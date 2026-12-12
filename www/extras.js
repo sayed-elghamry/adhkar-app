@@ -1,4 +1,4 @@
-// «المزيد»: دليل العمرة والحج، عدّاد الأشواط، متابعة الصلوات، أسماء الله الحسنى، الرقية الشرعية، حاسبة الزكاة.
+// «المزيد»: دليل العمرة والحج، عدّاد الأشواط (يدوي + تلقائي بالـGPS)، متابعة الصلوات، أسماء الله الحسنى، الرقية الشرعية، حاسبة الزكاة.
 // كل الأدعية هنا من القرآن والسنة فقط، ومكتوب تحت كل واحد مصدره.
 (function () {
   'use strict';
@@ -18,7 +18,7 @@
 
   var TOOLS = [
     ['umrah', '🕋', 'دليل العمرة والحج', 'خطوة بخطوة مع الأدعية الواردة'],
-    ['count', '🔄', 'عدّاد الأشواط', 'للطواف والسعي'],
+    ['count', '🔄', 'عدّاد الأشواط', 'للطواف والسعي — يدوي أو تلقائي بالموقع'],
     ['salah', '✅', 'متابعة الصلوات', 'صليت؟ في جماعة؟ والصلوات الفايتة'],
     ['asma', '✨', 'أسماء الله الحسنى', 'التسعة والتسعون اسمًا ومعانيها'],
     ['ruqyah', '🤲', 'الرقية الشرعية', 'من القرآن والسنة، مع التلاوة'],
@@ -79,24 +79,181 @@
     Array.prototype.forEach.call(view.querySelectorAll('[data-m]'), function (b) { b.onclick = function () { var m = b.getAttribute('data-m'); if (m === 'count') open('count'); else { sub = m; renderUmrah(); window.scrollTo(0, 0); } }; });
   }
 
-  /* ---------------- عدّاد الأشواط ---------------- */
+  /* ---------------- محرّك العدّ التلقائي للأشواط (بالـGPS) ----------------
+     الطواف: نحسب مكانك حوالين الكعبة ونجمع اللفّ عكس عقارب الساعة (الكعبة على يسارك)؛ كل ٣٦٠° = شوط.
+     السعي: نقيس المسافة من نقطة آخر رجوع؛ كل ما تمشي ٣٠٠ متر تقريبًا في اتجاه واحد = شوط، ولما ترجع ٤٠ متر نعرف إنك لفّيت.
+     الدوال هنا بحتة (من غير شاشة) عشان تتجرّب على مسارات وهمية. */
+  var AutoLap = (function () {
+    var KAABA = { lat: 21.422487, lng: 39.826206 }, MASAA = { lat: 21.42361, lng: 39.82722 };
+    // ركن الحجر الأسود هو الركن الشرقي للكعبة تقريبًا (زاوية رياضية: ٠ = الشرق، وعكس عقارب الساعة موجب)
+    var BLACK_STONE = 0;
+    function xy(o, lat, lng) { return { x: (lng - o.lng) * Math.cos(o.lat * Math.PI / 180) * 111320, y: (lat - o.lat) * 110574 }; }
+    function wrap(d) { d = ((d + 180) % 360 + 360) % 360 - 180; return d; }
+    function tawaf(opt) {
+      opt = opt || {};
+      var e = { kind: 'tawaf', armed: false, started: false, laps: 0, cum: 0, last: null, sx: null, sy: null, lastLapT: 0, status: 'wait', r: null, acc: null };
+      e.start = function (t) { e.started = true; e.cum = e.laps * 360; e.lastLapT = t || 0; };
+      e.feed = function (lat, lng, acc, t) {
+        e.acc = acc;
+        var p = xy(KAABA, lat, lng);
+        if (e.sx == null || acc > 25) { e.sx = p.x; e.sy = p.y; } else { e.sx += 0.6 * (p.x - e.sx); e.sy += 0.6 * (p.y - e.sy); }
+        var r = Math.hypot(e.sx, e.sy); e.r = r;
+        if (acc > 40) return (e.status = 'weak');
+        if (r > 450) return (e.status = 'far');
+        if (r < 6 || acc > r * 0.8) return (e.status = 'weak');
+        var a = Math.atan2(e.sy, e.sx) * 180 / Math.PI, prev = e.last;
+        e.last = a; e.status = 'ok';
+        if (prev == null) return e.status;
+        var d = wrap(a - prev);
+        if (Math.abs(d) > 75) return e.status; // قفزة في الـGPS: نتجاهلها
+        if (!e.started) {
+          // بدء تلقائي: لما تعدّي خط الحجر الأسود وأنت ماشي والكعبة على يسارك
+          var b1 = wrap(a - BLACK_STONE);
+          if (e.armed && d > 0 && b1 >= 0 && b1 - d < 0) { e.start(t); e.cum += b1; return (e.status = 'start'); }
+          return e.status;
+        }
+        e.cum += d; // موجب = عكس عقارب الساعة
+        if (e.laps < 7 && e.cum >= (e.laps + 1) * 360 - 12 && (t - e.lastLapT) >= (opt.minLap || 40000)) { e.laps++; e.lastLapT = t; e.status = 'lap'; }
+        return e.status;
+      };
+      e.frac = function () { return Math.max(0, Math.min(1, (e.cum - e.laps * 360) / 360)); };
+      e.ang = function () { return e.last; };
+      e.bump = function (k) { e.laps = Math.max(0, Math.min(7, e.laps + k)); e.cum = Math.min(Math.max(e.cum, e.laps * 360), e.laps * 360 + 300); };
+      return e;
+    }
+    function sai(opt) {
+      opt = opt || {};
+      // المسعى ممتد تقريبًا شمال-جنوب (الصفا جنوب، المروة شمال)، فنقيس التقدّم على المحور ده بس عشان نقلّل تشويش الـGPS
+      var LEG = opt.leg || 320, TURN = opt.turn || 50;
+      var e = { kind: 'sai', armed: false, started: false, laps: 0, s0: null, s: null, ext: null, counted: false, dir: 0, status: 'wait', d: 0, acc: null, far: null };
+      e.start = function () { e.started = true; e.s0 = null; e.counted = false; e.d = 0; };
+      e.feed = function (lat, lng, acc, t) {
+        e.acc = acc;
+        var m = xy(MASAA, lat, lng); e.far = Math.hypot(m.x, m.y);
+        if (acc > 35) return (e.status = 'weak');
+        e.s = e.s == null ? m.y : e.s + 0.4 * (m.y - e.s);
+        if (e.far > 700) return (e.status = 'far');
+        e.status = 'ok';
+        if (!e.started) { if (e.armed) { e.start(); e.status = 'start'; } else return e.status; }
+        if (e.s0 == null) { e.s0 = e.s; return e.status; }
+        var d = Math.abs(e.s - e.s0); e.d = d;
+        if (!e.counted) {
+          if (d >= LEG && e.laps < 7) { e.laps++; e.counted = true; e.dir = e.s > e.s0 ? 1 : -1; e.ext = e.s; e.status = 'lap'; }
+        } else {
+          if ((e.s - e.ext) * e.dir > 0) e.ext = e.s; // لسه ماشي لقدّام
+          else if ((e.ext - e.s) * e.dir >= TURN) { e.s0 = e.ext; e.counted = false; e.d = Math.abs(e.s - e.s0); } // رجع: بداية شوط جديد من نقطة اللفّة
+        }
+        return e.status;
+      };
+      e.frac = function () { return e.counted ? 1 : Math.max(0, Math.min(1, e.d / LEG)); };
+      e.bump = function (k) { e.laps = Math.max(0, Math.min(7, e.laps + k)); };
+      return e;
+    }
+    return { tawaf: tawaf, sai: sai, KAABA: KAABA, BLACK_STONE: BLACK_STONE };
+  })();
+
+  /* ---------------- عدّاد الأشواط (يدوي + تلقائي بالموقع) ---------------- */
+  var al = null; // { eng, watch, kind }
+  function beep(n) {
+    try {
+      var A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+      var a = beep.ctx = beep.ctx || new A(), t = a.currentTime;
+      for (var i = 0; i < n; i++) { var o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(0.25, t + i * 0.3); g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.3 + 0.25); o.connect(g); g.connect(a.destination); o.start(t + i * 0.3); o.stop(t + i * 0.3 + 0.26); }
+    } catch (e) {}
+  }
+  function awake(on) { try { if (ctx && ctx.R && ctx.R.keepAwake) ctx.R.keepAwake({ on: on }).catch(function () {}); } catch (e) {} }
+  function autoStop() {
+    if (!al) return;
+    try { navigator.geolocation.clearWatch(al.watch); } catch (e) {}
+    al = null; awake(false);
+  }
+  function autoBegin(kind) {
+    autoStop();
+    var c = S().rounds;
+    if (!navigator.geolocation) { alert('الموبايل ده مش بيدعم تحديد الموقع'); return; }
+    var eng = AutoLap[kind](); eng.laps = c.n; eng.armed = true;
+    al = { eng: eng, kind: kind, err: null };
+    al.watch = navigator.geolocation.watchPosition(function (p) {
+      if (!al || al.eng !== eng) return;
+      al.err = null;
+      var st = eng.feed(p.coords.latitude, p.coords.longitude, p.coords.accuracy || 99, Date.now());
+      if (st === 'start') { try { navigator.vibrate && navigator.vibrate([60, 60, 60]); } catch (e) {} beep(1); }
+      if (st === 'lap') {
+        c.n = eng.laps; save();
+        try { navigator.vibrate && navigator.vibrate(c.n === 7 ? [300, 100, 300, 100, 300] : [400]); } catch (e) {}
+        beep(c.n === 7 ? 3 : 2);
+        if (c.n >= 7) { autoStop(); if ($('rnAdd')) renderCount(); return; }
+        if ($('rnAdd')) renderCount(); return;
+      }
+      autoPaint();
+    }, function (e) { if (!al) return; al.err = e.code === 1 ? 'perm' : 'gps'; autoPaint(); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+    awake(true);
+  }
+  function autoMsg() {
+    var e = al.eng, m = function (x) { return ar(Math.round(x)); };
+    if (al.err === 'perm') return '⚠ التطبيق محتاج إذن الموقع. افتح إعدادات التطبيق ← الأذونات ← الموقع ← «السماح أثناء الاستخدام».';
+    if (al.err || e.acc == null) return '🛰️ بندوّر على إشارة الـGPS… خليك في مكان مكشوف شوية.';
+    if (e.status === 'far') return '📍 إنت بعيد عن ' + (e.kind === 'sai' ? 'المسعى' : 'المطاف') + ' (حوالي ' + m(e.kind === 'sai' ? e.far : e.r) + ' متر). العدّ هيشتغل لما توصل.';
+    if (e.status === 'weak') return '⚠ إشارة الـGPS ضعيفة دلوقتي (دقتها ±' + m(e.acc) + ' م). كمّل عادي، ولو شوط ما اتحسبش زوّده بالزرار.';
+    if (!e.started) return e.kind === 'sai' ? 'قف على الصفا…' : '🕋 توجّه إلى بداية الطواف بمحاذاة الحجر الأسود (اللمبة الخضرا)، وامشِ والكعبة على يسارك. العدّ هيبدأ لوحده لما تعدّي الخط.';
+    return '✓ شغّال — دقة الموقع ±' + m(e.acc) + ' م' + (e.kind === 'tawaf' && e.r ? ' · بُعدك عن الكعبة ' + m(e.r) + ' م' : '');
+  }
+  function ringSvg() {
+    var e = al && al.kind === 'tawaf' ? al.eng : null, R = 100, C = 120; // C = المركز
+    var pt = function (deg, r) { var a = deg * Math.PI / 180; return (C + r * Math.cos(a)).toFixed(1) + ',' + (C - r * Math.sin(a)).toFixed(1); };
+    var arc = '';
+    if (e && e.started && e.frac() > 0.005) {
+      var end = e.ang(), span = e.frac() * 360, st = end - span;
+      arc = '<path d="M' + pt(st, R) + ' A' + R + ',' + R + ' 0 ' + (span > 180 ? 1 : 0) + ',0 ' + pt(end, R) + '" fill="none" stroke="var(--green)" stroke-width="7" stroke-linecap="round"/>';
+    }
+    var me = e && e.last != null && (e.status === 'ok' || e.status === 'lap' || e.status === 'start') ? '<circle cx="' + pt(e.ang(), R).split(',')[0] + '" cy="' + pt(e.ang(), R).split(',')[1] + '" r="11" fill="var(--gold)" stroke="#fff" stroke-width="3"/>' : '';
+    return '<svg viewBox="0 0 240 240" style="width:220px;height:220px;display:block;margin:0 auto">' +
+      '<circle cx="120" cy="120" r="' + R + '" fill="none" stroke="var(--line)" stroke-width="2" stroke-dasharray="6 6"/>' + arc +
+      '<line x1="' + pt(0, 30).split(',')[0] + '" y1="120" x2="' + pt(0, 114).split(',')[0] + '" y2="120" stroke="var(--gold)" stroke-width="2" stroke-dasharray="3 4"/>' +
+      '<rect x="96" y="96" width="48" height="48" rx="3" fill="#1d1d1d" transform="rotate(45 120 120)"/>' +
+      '<circle cx="' + pt(0, 34).split(',')[0] + '" cy="120" r="5" fill="var(--gold)"/>' + me +
+      '<text x="232" y="14" text-anchor="end" font-size="12" fill="currentColor" opacity=".6">↑ الشمال</text></svg>';
+  }
+  function autoPaint() {
+    var s = $('alStat'); if (!s || !al) return;
+    s.textContent = autoMsg();
+    var r = $('alRing'); if (r) r.innerHTML = ringSvg();
+    var b = $('alBar'); if (b) b.style.width = Math.round(al.eng.frac() * 100) + '%';
+    var go = $('alGo'); if (go && al.kind === 'tawaf') go.style.display = al.eng.started ? 'none' : '';
+  }
   function renderCount() {
     var c = S().rounds = S().rounds || { kind: 'tawaf', n: 0 };
-    var saI = c.kind === 'sai', done = c.n >= 7;
+    var saI = c.kind === 'sai', done = c.n >= 7, on = al && al.kind === c.kind;
+    if (al && !on) autoStop();
     var where = saI ? (c.n % 2 === 0 ? 'من الصفا ← إلى المروة' : 'من المروة ← إلى الصفا') : 'ابدأ من الحجر الأسود والكعبة عن يسارك';
     var dots = ''; for (var i = 1; i <= 7; i++) dots += '<span style="display:inline-block;width:30px;height:30px;line-height:30px;border-radius:50%;margin:3px;font-weight:700;' + (i <= c.n ? 'background:var(--green);color:#fff' : 'border:1px solid var(--line)') + '">' + ar(i) + '</span>';
+    var autoCard = done ? '' : on
+      ? '<div class="card" style="text-align:center"><div class="row"><b>🛰️ العدّ التلقائي شغّال</b><button class="ghost" id="alOff">إيقاف</button></div>' +
+        (saI ? '<div class="sub" style="margin-top:8px">' + where + '</div><div style="height:12px;border-radius:6px;background:var(--line);margin:8px 0;overflow:hidden"><div id="alBar" style="height:100%;width:0;background:var(--green);transition:width .5s"></div></div>'
+             : '<div id="alRing"></div>') +
+        '<div class="sub" id="alStat" style="line-height:1.8;margin-top:6px"></div>' +
+        '<button class="ghost" id="alGo" style="margin-top:8px">' + (saI ? '' : 'أنا على خط الحجر الأسود، ابدأ العدّ دلوقتي') + '</button>' +
+        '<div class="sub" style="font-size:12px;line-height:1.7;margin-top:8px">خلّي الشاشة مفتوحة والتطبيق قدّامك. الموبايل هيهزّ ويرنّ مع كل شوط.</div></div>'
+      : '<div class="card" style="text-align:center"><button class="pri" id="alOn" style="width:100%;padding:12px;font-size:17px">🛰️ ابدأ ' + (saI ? 'السعي' : 'الطواف') + ' بالعدّ التلقائي</button>' +
+        '<div class="sub" style="line-height:1.8;margin-top:8px">' + (saI ? 'دوس الزرار وإنت واقف على الصفا، وابدأ امشِ. التطبيق يعدّ الشوط لما تقرّب من المروة، ويعرف إنك رجعت.' : 'دوس الزرار، وروح لخط بداية الطواف بمحاذاة الحجر الأسود، وامشِ والكعبة على يسارك: العدّ هيبدأ لوحده.') +
+        '<br>⚠ بيعتمد على الـGPS، ودقته جوّه الحرم بتقلّ (خصوصًا قريب من الكعبة وفي الأدوار المقفولة). الزرار الكبير تحت موجود دايمًا لو حبيت تعدّ بإيدك أو تصلّح العدد.</div></div>';
     view.innerHTML = head('🔄 عدّاد الأشواط') +
       '<div class="card" style="padding:10px"><div class="chips"><button class="chip ' + (!saI ? 'on' : '') + '" data-k="tawaf">الطواف</button><button class="chip ' + (saI ? 'on' : '') + '" data-k="sai">السعي</button></div></div>' +
+      autoCard +
       '<div class="card" style="text-align:center"><div>' + dots + '</div>' +
-      '<button id="rnAdd" style="width:200px;height:200px;border-radius:50%;border:0;margin:16px auto;display:block;background:' + (done ? 'var(--gold)' : 'var(--green)') + ';color:#fff;font:700 22px Tajawal">' +
-      (done ? '✓ تمّ ' + (saI ? 'السعي' : 'الطواف') : (c.n ? '<span style="font-size:54px;display:block">' + ar(c.n) + '</span>' : '') + (c.n ? 'دوس بعد ما تخلص الشوط' : 'دوس بعد أول شوط')) + '</button>' +
+      '<button id="rnAdd" style="width:' + (on ? 140 : 200) + 'px;height:' + (on ? 140 : 200) + 'px;border-radius:50%;border:0;margin:16px auto;display:block;background:' + (done ? 'var(--gold)' : 'var(--green)') + ';color:#fff;font:700 ' + (on ? 17 : 22) + 'px Tajawal">' +
+      (done ? '✓ تمّ ' + (saI ? 'السعي' : 'الطواف') : (c.n ? '<span style="font-size:' + (on ? 40 : 54) + 'px;display:block">' + ar(c.n) + '</span>' : '') + (on ? '+ شوط بإيدك' : c.n ? 'دوس بعد ما تخلص الشوط' : 'دوس بعد أول شوط')) + '</button>' +
       '<div class="sub" style="line-height:1.8">' + (done ? (saI ? 'انتهى السعي عند المروة. الحلق أو التقصير.' : 'صلِّ ركعتي الطواف، ثم اشرب من زمزم.') : 'الشوط ' + ar(c.n + 1) + ': ' + where) + '</div>' +
       '<div class="row" style="justify-content:center;gap:8px;margin-top:10px"><button class="ghost" id="rnUndo">↩ رجّع شوط</button><button class="ghost" id="rnReset">ابدأ من الأول</button></div></div>';
     bindBack();
-    Array.prototype.forEach.call(view.querySelectorAll('[data-k]'), function (b) { b.onclick = function () { if (c.kind !== b.getAttribute('data-k')) { c.kind = b.getAttribute('data-k'); c.n = 0; save(); renderCount(); } }; });
-    $('rnAdd').onclick = function () { if (c.n < 7) { c.n++; save(); try { navigator.vibrate && navigator.vibrate(c.n === 7 ? [80, 40, 160] : 40); } catch (e) {} renderCount(); } };
-    $('rnUndo').onclick = function () { if (c.n > 0) { c.n--; save(); renderCount(); } };
-    $('rnReset').onclick = function () { c.n = 0; save(); renderCount(); };
+    Array.prototype.forEach.call(view.querySelectorAll('[data-k]'), function (b) { b.onclick = function () { if (c.kind !== b.getAttribute('data-k')) { autoStop(); c.kind = b.getAttribute('data-k'); c.n = 0; save(); renderCount(); } }; });
+    $('rnAdd').onclick = function () { if (c.n < 7) { c.n++; if (al) al.eng.bump(1); save(); try { navigator.vibrate && navigator.vibrate(c.n === 7 ? [80, 40, 160] : 40); } catch (e) {} if (c.n >= 7) autoStop(); renderCount(); } };
+    $('rnUndo').onclick = function () { if (c.n > 0) { c.n--; if (al) al.eng.bump(-1); save(); renderCount(); } };
+    $('rnReset').onclick = function () { autoStop(); c.n = 0; save(); renderCount(); };
+    if ($('alOn')) $('alOn').onclick = function () { autoBegin(c.kind); renderCount(); };
+    if ($('alOff')) $('alOff').onclick = function () { autoStop(); renderCount(); };
+    if ($('alGo')) { if (saI) $('alGo').style.display = 'none'; $('alGo').onclick = function () { if (al) { al.eng.start(Date.now()); beep(1); autoPaint(); } }; }
+    if (on) autoPaint();
   }
 
   /* ---------------- متابعة الصلوات ---------------- */
@@ -282,4 +439,5 @@
     back: function () { if (cur) { open(null); return true; } stopRq(); return false; },
     leave: stopRq
   };
+  window.AutoLap = AutoLap;
 })();

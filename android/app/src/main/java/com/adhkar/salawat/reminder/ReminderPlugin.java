@@ -100,6 +100,12 @@ public class ReminderPlugin extends Plugin {
 
     @PluginMethod
     public void requestIgnoreBattery(PluginCall call) {
+        if (isPlay(getContext())) {
+            // سياسة جوجل بلاي: بدل الطلب المباشر نفتح قائمة توفير البطارية ليختار المستخدم بنفسه
+            if (!start(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))) start(appDetails());
+            call.resolve(status());
+            return;
+        }
         Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
             Uri.parse("package:" + getContext().getPackageName()));
         if (!start(i) && !start(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))) {
@@ -188,6 +194,7 @@ public class ReminderPlugin extends Plugin {
         BubbleService.apply(c);
         JSObject r = new JSObject();
         r.put("canDrawOverlays", BubbleService.canDraw(c));
+        r.put("play", isPlay(c));
         call.resolve(r);
     }
 
@@ -340,6 +347,18 @@ public class ReminderPlugin extends Plugin {
         call.resolve();
     }
 
+    @PluginMethod
+    public void shareText(PluginCall call) {
+        Intent send = new Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_SUBJECT, call.getString("title", ""))
+            .putExtra(Intent.EXTRA_TEXT, call.getString("text", ""));
+        Intent chooser = Intent.createChooser(send, call.getString("title", ""));
+        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        start(chooser);
+        call.resolve();
+    }
+
     private void openNotificationSettingsInternal() {
         Intent i;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -383,11 +402,17 @@ public class ReminderPlugin extends Plugin {
         r.put("manufacturer", Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.toLowerCase());
         r.put("sdk", Build.VERSION.SDK_INT);
         r.put("canDrawOverlays", BubbleService.canDraw(c));
+        r.put("play", isPlay(c));
         try {
             android.content.pm.PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
             r.put("versionCode", Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode);
             r.put("versionName", pi.versionName);
         } catch (Exception ignored) {}
         return r;
+    }
+
+    static boolean isPlay(Context c) {
+        try { return c.getResources().getBoolean(com.adhkar.salawat.R.bool.play_build); }
+        catch (Exception e) { return false; }
     }
 }

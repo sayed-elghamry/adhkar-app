@@ -1,0 +1,65 @@
+name: Google Play release (AAB)
+
+# التشغيل: من صفحة Actions اختار "Google Play release (AAB)" ثم Run workflow.
+# الناتج: ملف .aab موقّع في صفحة Releases (play-N) يُرفع على Play Console.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ 'claude/**' ]   # فحص فقط (من غير توقيع ولا نشر)
+
+permissions:
+  contents: write
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - name: Install & sync
+        run: |
+          npm ci
+          npx cap sync android
+      - name: Build release AAB
+        working-directory: android
+        env:
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ -z "$RELEASE_KEY_PASSWORD" ]; then
+              echo "::error::أضف كلمة سر المفتاح في Settings > Secrets and variables > Actions باسم RELEASE_KEY_PASSWORD"
+              exit 1
+            fi
+            ./gradlew bundleRelease -Pplay --no-daemon
+          else
+            ./gradlew bundleRelease -Pplay -PnoSign --no-daemon
+          fi
+      - name: Check signature and app id
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          AAB=android/app/build/outputs/bundle/release/app-release.aab
+          jarsigner -verify "$AAB" | tail -1
+          keytool -printcert -jarfile "$AAB" | grep -E "Owner|SHA256:"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adhkar-play-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
+      - name: Publish AAB (pre-release, not shown as an app update)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          N=${{ github.run_number }}
+          cp android/app/build/outputs/bundle/release/app-release.aab "adhkar-almumin-play-$N.aab"
+          gh release create "play-$N" "adhkar-almumin-play-$N.aab" \
+            --title "أذكار المؤمن - نسخة جوجل بلاي $N" \
+            --notes "ملف AAB للرفع على Google Play Console (مش للتثبيت على الموبايل مباشرة)." \
+            --prerelease --latest=false

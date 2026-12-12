@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>أذكار</title>
+<title>أذكار المؤمن</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -79,6 +79,7 @@ nav button.on{color:var(--green);font-weight:700}
 .sw:last-child{border:none}
 .sw input[type=checkbox]{width:22px;height:22px;accent-color:var(--green)}
 .sw select{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:6px 8px;font:500 14px 'Tajawal'}
+select{max-width:100%;min-width:0;text-overflow:ellipsis}
 .chk{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
 .chk:last-child{border:none}
 .chk .dot{flex:0 0 26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font:700 14px 'Tajawal';background:var(--warn)}
@@ -99,7 +100,7 @@ nav button.on{color:var(--green);font-weight:700}
 <body>
 <div class="wrap">
   <header>
-    <h1>أذكار</h1>
+    <h1>أذكار المؤمن</h1>
     <p class="ayah" style="background:none;border:0;padding:0;margin:2px 0 0;font-size:13px">﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾</p>
     <button id="langBtn" data-noi18n style="position:absolute;top:12px;inset-inline-end:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:4px 10px;font:600 12px Tajawal,sans-serif"></button>
   </header>
@@ -164,6 +165,7 @@ var VARIOUS=[
  {t:'سبحان الله وبحمده، سبحان الله العظيم',c:33,m:'كلمتان خفيفتان على اللسان، ثقيلتان في الميزان'},
  {t:'لا حول ولا قوة إلا بالله',c:33,m:'كنز من كنوز الجنة'},
  {t:'أستغفر الله العظيم وأتوب إليه',c:100,m:''},
+ {t:'لا إله إلا الله وحده لا شريك له، له الملك وله الحمد، وهو على كل شيء قدير',c:100,m:'«من قالها في يوم مائة مرة كانت له عدل عشر رقاب، وكُتبت له مائة حسنة، ومُحيت عنه مائة سيئة، وكانت له حرزًا من الشيطان يومه ذلك حتى يمسي، ولم يأتِ أحد بأفضل مما جاء به إلا أحد عمل أكثر من ذلك» (البخاري ٣٢٩٣، ومسلم ٢٦٩١)'},
  {t:'سبحان الله، والحمد لله، ولا إله إلا الله، والله أكبر',c:33,m:'الباقيات الصالحات'},
  {t:'لا إله إلا أنت سبحانك إني كنت من الظالمين',c:7,m:'دعاء ذي النون'},
  {t:'حسبنا الله ونعم الوكيل',c:7,m:''},
@@ -202,7 +204,7 @@ function dayNight(m){ // m: true = صباح
  if(m){
   L.push({t:'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، عَدَدَ خَلْقِهِ، وَرِضَا نَفْسِهِ، وَزِنَةَ عَرْشِهِ، وَمِدَادَ كَلِمَاتِهِ',c:3,m:'رواه مسلم'});
   L.push({t:'اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْمًا نَافِعًا، وَرِزْقًا طَيِّبًا، وَعَمَلًا مُتَقَبَّلًا',c:1,m:'بعد صلاة الصبح (ابن ماجه)'});
-  L.push({t:'لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ',c:100,m:'كانت له عدل عشر رقاب، وكُتبت له مائة حسنة، ومُحيت عنه مائة سيئة، وكانت له حرزًا من الشيطان يومه ذلك حتى يمسي (البخاري ومسلم)'});
+  L.push({t:'لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ',c:10,m:'من قالها إذا أصبح عشر مرات كتب الله له بكل واحدة عشر حسنات، وحطّ عنه عشر سيئات، ورفعه عشر درجات، وكانت له كعتق أربع رقاب، وحرسًا من الشيطان حتى يمسي (رواه أحمد ٢٣٥١٨ والنسائي في الكبرى ٩٨٥٢، وصححه الأرناؤوط). أما فضل المائة مرة في اليوم ففي «أذكار متنوعة»'});
  }else{
   L.push({t:'أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ',c:3,m:'رواه مسلم'});
   L.push({t:BAQARAH_END,c:1,m:'آخر آيتين من سورة البقرة — من قرأهما في ليلة كفتاه (البخاري ومسلم)'});
@@ -573,7 +575,9 @@ function renderHome(){
    '<div class="card"><div class="ayah">﴿ إِنَّ اللَّهَ وَمَلَائِكَتَهُ يُصَلُّونَ عَلَى النَّبِيِّ ۚ يَا أَيُّهَا الَّذِينَ آمَنُوا صَلُّوا عَلَيْهِ وَسَلِّمُوا تَسْلِيمًا ﴾</div></div>'+
    (function(){var np=window.Prayer&&window.adhan?Prayer.next(pctx()):null;return '<div class="card"><div class="row"><span>'+(np?'🕌 الصلاة القادمة: <b>'+esc(np.name)+'</b> '+esc(np.time):'🕌 مواقيت الصلاة واتجاه القبلة')+'</span><button class="ghost" id="goTimes">'+(np?'المواقيت والقبلة':'اختر مدينتك')+'</button></div></div>'})()+
    '<div class="card"><div class="row"><b>🧰 المزيد</b><button class="ghost" id="goMore">الكل</button></div><div class="chips" style="margin-top:8px">'+[['umrah','🕋 العمرة والحج'],['count','🔄 عدّاد الأشواط'],['salah','✅ صلواتي'],['asma','✨ الأسماء الحسنى'],['ruqyah','🤲 الرقية'],['zakat','💰 الزكاة']].map(function(x){return '<button class="chip" data-more="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div></div>'+
-   '<div class="card"><div class="row"><span class="sub" id="nextTxt">'+esc(nextReminderText())+'</span><button class="ghost" id="testRem">جرّب التنبيه</button></div></div>';
+   '<div class="card"><div class="row"><span class="sub" id="nextTxt">'+esc(nextReminderText())+'</span><button class="ghost" id="testRem">جرّب التنبيه</button></div></div>'+
+   '<div class="card"><div class="row"><span>🤍 شارك التطبيق مع أحبابك، والدال على الخير كفاعله</span><button class="pri" id="shareApp" style="flex:0 0 auto">📤 مشاركة</button></div></div>';
+  if($('shareApp'))$('shareApp').onclick=shareApp;
   if($('getUpd'))$('getUpd').onclick=function(){Reminder.openUrl({url:UPD.url})};
   if($('muteCard'))drawMute();
   if($('fixSetup'))$('fixSetup').onclick=function(){go('settings')};
@@ -792,7 +796,7 @@ function renderSettings(){
     (NATIVE?'':'<div class="sw"><span>إشعارات المتصفح (إن سمح بها)</span><input type="checkbox" id="sNotif" '+(s.notif?'checked':'')+'></div>')+
    '</div>'+
    (NATIVE?'':'<div class="card sub" style="line-height:1.9"><b style="color:var(--ink)">ملاحظة</b><br>في المتصفح يعمل التنبيه ما دامت الصفحة مفتوحة. ثبّت تطبيق أندرويد ليصلك والهاتف مقفل.</div>')+
-   (NATIVE&&NS&&NS.versionName?'<div class="card"><div class="row"><span>إصدار التطبيق: '+esc(NS.versionName)+'</span><button class="ghost" id="chkUpd">'+(UPD?'تحميل النسخة الجديدة':'التحقق من التحديث')+'</button></div></div>':'')+
+   (NATIVE&&NS&&NS.versionName?'<div class="card"><div class="row"><span>إصدار التطبيق: '+esc(NS.versionName)+'</span>'+(NS.play?'':'<button class="ghost" id="chkUpd">'+(UPD?'تحميل النسخة الجديدة':'التحقق من التحديث')+'</button>')+'</div><div class="row"><a href="https://sayed-elghamry.github.io/adhkar-app/privacy.html" target="_blank" rel="noopener" style="color:inherit">سياسة الخصوصية</a><button class="ghost" id="shareApp2">مشاركة التطبيق</button></div></div>':'')+
    displaySettingsHtml()+
    '<div class="card"><div class="row"><span>مسح بيانات العدّاد</span><button class="ghost" id="wipe">مسح</button></div></div>';
   view.innerHTML=html;
@@ -830,6 +834,7 @@ function renderSettings(){
     $('fixExact').onclick=function(){Reminder.openExactAlarmSettings().catch(function(){})};
     $('fixBatt').onclick=function(){Reminder.requestIgnoreBattery().catch(function(){})};
     $('openAuto').onclick=function(){Reminder.openAutostart().catch(function(){})};
+    if($('shareApp2'))$('shareApp2').onclick=shareApp;
     if($('chkUpd'))$('chkUpd').onclick=function(){
       if(UPD){Reminder.openUrl({url:UPD.url});return}
       var b=this;b.textContent='جارٍ التحقق…';checkUpdate(true);
@@ -856,10 +861,20 @@ document.addEventListener('visibilitychange',function(){
   else if(tab==='home')renderHome(); // تحديث العدّاد عند بداية يوم جديد
 });
 
+/* ---------- مشاركة التطبيق ---------- */
+var PLAY_URL='https://play.google.com/store/apps/details?id=com.elghamry.adhkar', WEB_URL='https://sayed-elghamry.github.io/adhkar-app/';
+function shareApp(){
+  var title='أذكار المؤمن';
+  var text='تطبيق «أذكار المؤمن» 🤍\nأذكار الصباح والمساء، المصحف، مواقيت الصلاة والأذان، وتذكير بالصلاة على النبي ﷺ. مجاني وبدون إعلانات.\n\nأندرويد (جوجل بلاي): '+PLAY_URL+'\nآيفون والمتصفح: '+WEB_URL;
+  if(NATIVE&&Reminder&&Reminder.shareText){Reminder.shareText({title:title,text:text}).catch(function(){});return}
+  if(navigator.share){navigator.share({title:title,text:text}).catch(function(){});return}
+  try{navigator.clipboard.writeText(text).then(function(){alert('تم نسخ رابط التطبيق، الصقه في أي محادثة')})}catch(e){prompt('انسخ الرابط:',text)}
+}
+
 /* ---------- التحقق من وجود نسخة جديدة (مرة يوميًا) ---------- */
 var UPD=null, RELEASES='https://api.github.com/repos/sayed-elghamry/adhkar-app/releases/latest';
 function checkUpdate(force){
-  if(!NATIVE||!NS||!NS.versionCode)return;
+  if(!NATIVE||!NS||!NS.versionCode||NS.play)return; // نسخة جوجل بلاي تتحدّث من المتجر فقط
   var last=+(sGet('upd.last')||0);
   var cached=load('upd.info',null);
   function apply(info){

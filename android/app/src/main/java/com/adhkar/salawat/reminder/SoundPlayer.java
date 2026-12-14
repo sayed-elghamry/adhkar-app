@@ -59,6 +59,40 @@ public final class SoundPlayer {
 
     private SoundPlayer() {}
 
+    /** فيه مكالمة (عادية أو واتساب وغيره) أو التليفون بيرن؟ مش محتاج أي صلاحية. */
+    public static boolean inCall(Context c) {
+        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        if (am == null) return false;
+        int m = am.getMode();
+        return m == AudioManager.MODE_IN_CALL || m == AudioManager.MODE_IN_COMMUNICATION || m == AudioManager.MODE_RINGTONE;
+    }
+
+    /** الأذان وقت المكالمة: يستنى لحد ما المكالمة تخلص (لحد ٢٠ دقيقة) وبعدين يشتغل. */
+    private static final long CALL_WAIT_MAX = 20 * 60_000L;
+    private static volatile int waitGen;
+    private static void waitForCall(Context c, int kind, boolean force, Runnable done) {
+        PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
+        final PowerManager.WakeLock wl = pm == null ? null : pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "adhkar:callwait");
+        if (wl != null) wl.acquire(CALL_WAIT_MAX + 10_000L);
+        final long until = System.currentTimeMillis() + CALL_WAIT_MAX;
+        final int gen = ++waitGen;
+        final Handler h = new Handler(Looper.getMainLooper());
+        h.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (gen != waitGen) { if (wl != null && wl.isHeld()) wl.release(); done.run(); return; }   // المستخدم وقّف الأذان
+                if (inCall(c)) {
+                    if (System.currentTimeMillis() < until) { h.postDelayed(this, 3000); return; }
+                    if (wl != null && wl.isHeld()) wl.release();
+                    done.run();   // المكالمة طوّلت: يفضل الإشعار بس
+                    return;
+                }
+                if (wl != null && wl.isHeld()) wl.release();
+                // ثانيتين بعد ما المكالمة تقفل، وبعدين الأذان
+                h.postDelayed(() -> play(c, kind, force, done), 2000);
+            }
+        }, 3000);
+    }
+
     public static boolean shouldPlay(Context c) {
         if (ReminderScheduler.playInSilent(c)) return true;
         AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
@@ -75,6 +109,12 @@ public final class SoundPlayer {
         final Context c = ctx.getApplicationContext();
         final Runnable done = onDone != null ? onDone : () -> {};
         if (!force && !shouldPlay(c)) { done.run(); return; }
+        // مكالمة شغالة: المكالمة أهم. التذكير يظهر إشعار من غير صوت، والأذان يستنى لحد ما المكالمة تخلص
+        if (inCall(c)) {
+            if (kind == ReminderScheduler.K_ADHAN) waitForCall(c, kind, force, done);
+            else done.run();
+            return;
+        }
         // صامت مؤقت (زرار «صامت ٥ د»)
         if (!force && Mute.on(c)) { done.run(); return; }
         // تذكير جه في نفس وقت الأذان: الأذان يكمّل، والتذكير يظهر من غير صوت
@@ -84,7 +124,7 @@ public final class SoundPlayer {
             AudioManager am0 = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
             if (am0 != null && am0.isMusicActive()) { done.run(); return; }
         }
-        stop();
+        stopPlayer();
         PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
         final PowerManager.WakeLock wl = pm == null ? null
             : pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "adhkar:salawat");
@@ -120,6 +160,15 @@ public final class SoundPlayer {
             requestFocus(c, kind);
             mp.start();
             current = mp; currentKind = kind;
+            // لو جت مكالمة والصوت شغال: يقف فورًا
+            final Handler ch = new Handler(Looper.getMainLooper());
+            ch.postDelayed(new Runnable() {
+                @Override public void run() {
+                    if (current != mp) return;
+                    if (inCall(c)) { stop(); finish.run(); return; }
+                    ch.postDelayed(this, 1000);
+                }
+            }, 1000);
             // أمان: أنهِ بعد ٤٠ ثانية مهما حدث (نغمتا الصباح والمساء ~٣٠ ثانية)
             new Handler(Looper.getMainLooper()).postDelayed(() -> {
                 if (wl != null && wl.isHeld()) { stop(); finish.run(); }
@@ -134,7 +183,13 @@ public final class SoundPlayer {
         if (current == p) { current = null; currentKind = -1; abandonFocus(); }
     }
 
+    /** إيقاف من المستخدم: يوقف الصوت ويلغي أي أذان مستني المكالمة تخلص */
     public static synchronized void stop() {
+        waitGen++;
+        stopPlayer();
+    }
+
+    private static synchronized void stopPlayer() {
         if (current != null) {
             try { current.stop(); } catch (Exception ignored) {}
             release(current);

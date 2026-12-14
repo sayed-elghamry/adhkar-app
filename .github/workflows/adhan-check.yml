@@ -1,0 +1,51 @@
+name: Adhan voices check (temporary)
+on:
+  push:
+    branches: [ 'claude/project-thread-0n6r6d' ]
+    paths: [ '.github/workflows/adhan-check.yml' ]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tools
+        run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null
+          pip install -q faster-whisper
+      - name: Download + transcribe
+        run: |
+          cat > list.txt <<'L'
+          mustafa1 https://archive.org/download/KuranDosyalarm/1-mustafaIsmail.mp3
+          mustafa6 https://archive.org/download/KuranDosyalarm/6-mustafaIsmail.mp3
+          abdulbasit https://archive.org/download/KuranDosyalarm/AbdulbasitAbdussamed.mp3
+          banna https://archive.org/download/KuranDosyalarm/MahmudAliBenna.mp3
+          husary https://archive.org/download/KuranDosyalarm/MahmudHalilHusari-rastMakami.mp3
+          minshawi1 https://archive.org/download/KuranDosyalarm/MuhammedSiddikMinshevi-1.mp3
+          minshawi3 https://archive.org/download/KuranDosyalarm/MuhammedSiddikMinshevi-3.mp3
+          qatami https://archive.org/download/KuranDosyalarm/NasirKatemi-kurdiMakami.mp3
+          dossari https://archive.org/download/KuranDosyalarm/YasirDusari-sabaMakami.mp3
+          afasy https://archive.org/download/KuranDosyalarm/MeariRaidAfasi.mp3
+          rifat https://archive.org/download/KuranDosyalarm/MuhammmedRifat-1.mp3
+          bahari https://archive.org/download/KuranDosyalarm/AsimBahari-mescidiNebevi-1952.mp3
+          khoja https://archive.org/download/2913MakkahMaghribAdhanSheikhKhoja/2-9-13%20Makkah%20Maghrib%20Adhan%20Sheikh%20Khoja.mp3
+          surayhi https://archive.org/download/MadinahAsrAdhan2913SheikhSurayhi/Madinah%20Asr%20Adhan%202-9-13%20Sheikh%20Surayhi.mp3
+          mullah https://archive.org/download/MakkahFajrAdhan6913SheikhAliMullah/Makkah%20Fajr%20Adhan%206-9-13%20Sheikh%20Ali%20Mullah.mp3
+          hadrawi https://archive.org/download/MakkahAsrAdhan26813SheikhHadrawi/Makkah%20Asr%20Adhan%2026-8-13%20Sheikh%20Hadrawi.mp3
+          nayf https://archive.org/download/3913MakkahIshaAdhanSheikhNayf/3-9-13%20Makkah%20Isha%20Adhan%20Sheikh%20Nayf.mp3
+          L
+          mkdir a
+          while read id url; do
+            curl -sSL --retry 3 -o a/$id.mp3 -w "$id http=%{http_code} size=%{size_download} url_final=%{url_effective}\n" "$url" || echo "$id FAIL"
+            ffprobe -v error -show_entries format=duration,bit_rate -of csv=p=0 a/$id.mp3 || true
+          done < list.txt
+          cat > t.py <<'P'
+          import sys, glob, os
+          from faster_whisper import WhisperModel
+          m = WhisperModel("small", device="cpu", compute_type="int8")
+          for f in sorted(glob.glob("a/*.mp3")):
+              print("=====", os.path.basename(f), flush=True)
+              try:
+                  segs, info = m.transcribe(f, language="ar", beam_size=1, vad_filter=False)
+                  for s in segs: print(f"[{s.start:6.1f}-{s.end:6.1f}] {s.text}", flush=True)
+              except Exception as e: print("ERR", e)
+          P
+          python t.py

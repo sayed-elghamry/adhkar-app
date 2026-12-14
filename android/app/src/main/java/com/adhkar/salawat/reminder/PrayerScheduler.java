@@ -173,11 +173,12 @@ public final class PrayerScheduler {
         try { NotificationManagerCompat.from(c).notify(7103, b.build()); } catch (SecurityException ignored) {}
     }
 
-    static void show(Context c, String name) { show(c, name, ""); }
+    static void show(Context c, String name) { show(c, name, "", ""); }
 
-    static void show(Context c, String name, String text0) {
+    static void show(Context c, String name, String text0, String voice) {
         final String text = text0 == null || text0.isEmpty() ? "حيّ على الصلاة، حيّ على الفلاح" : text0;
         if (prefs(c).getBoolean("adhan", true)) {
+            AdhanVoices.setNext(c, voice);
             PlaybackService.start(c, ReminderScheduler.K_ADHAN, NOTIF, "حان الآن موعد صلاة " + name, text, "", false);
             return;
         }
@@ -243,7 +244,7 @@ public final class PrayerScheduler {
                     } else if ("note".equals(kind)) {
                         showNote(c, 7500 + p.optInt("id", 0), p.optString("name", ""), p.optString("text", ""), p.optString("open", ""));
                     } else {
-                        show(c, p.optString("name", ""), p.optString("text", ""));
+                        show(c, p.optString("name", ""), p.optString("text", ""), p.optString("voice", ""));
                     }
                 }
             } catch (Exception ignored) {

@@ -126,7 +126,7 @@ public class AdhanActivity extends Activity {
         });
         setContentView(root);
         // أمان: لا تبقى الشاشة مفتوحة بعد مدة الأذان القصوى
-        root.postDelayed(this::finish, 250_000L);
+        root.postDelayed(this::finish, 340_000L);
     }
 
     private void stopSound() {

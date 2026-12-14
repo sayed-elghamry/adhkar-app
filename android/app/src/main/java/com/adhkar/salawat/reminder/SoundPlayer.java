@@ -88,7 +88,7 @@ public final class SoundPlayer {
         PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
         final PowerManager.WakeLock wl = pm == null ? null
             : pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "adhkar:salawat");
-        final long maxMs = kind == ReminderScheduler.K_ADHAN ? 240_000L : 45_000L;
+        final long maxMs = kind == ReminderScheduler.K_ADHAN ? 330_000L : 45_000L;
         if (wl != null) wl.acquire(maxMs + 5_000L);
         final Runnable finish = () -> {
             if (wl != null && wl.isHeld()) wl.release();
@@ -106,9 +106,14 @@ public final class SoundPlayer {
                 : kind == ReminderScheduler.K_EVENING ? R.raw.evening
                 : kind == ReminderScheduler.K_ADHAN ? R.raw.adhan
                 : kind == ReminderScheduler.K_TALBIYAH ? R.raw.talbiyah : R.raw.salawat;
-            AssetFileDescriptor afd = c.getResources().openRawResourceFd(res);
-            mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
-            afd.close();
+            // الأذان: صوت المؤذن اللي اختاره المستخدم (لو اتحمّل)، وإلا الأذان المدمج
+            String voice = kind == ReminderScheduler.K_ADHAN ? AdhanVoices.nextPath(c) : null;
+            if (voice != null) mp.setDataSource(voice);
+            else {
+                AssetFileDescriptor afd = c.getResources().openRawResourceFd(res);
+                mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+                afd.close();
+            }
             mp.setOnCompletionListener(p -> { release(p); finish.run(); });
             mp.setOnErrorListener((p, w, e) -> { release(p); finish.run(); return true; });
             mp.prepare();

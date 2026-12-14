@@ -68,8 +68,9 @@
           (v.id !== 'builtin' ? '<button class="ghost" data-mzd="' + v.id + '" aria-label="حذف">🗑</button>' : '') +
           '<input type="checkbox" data-mzs="' + v.id + '"' + (sel ? ' checked' : '') + '>'
         : busy ? '<button class="ghost" data-mzx="1">جارٍ التحميل' + pct + ' ✕</button>'
-        : '<button class="ghost" data-mzg="' + v.id + '"' + (st.running ? ' disabled' : '') + '>⬇ تحميل ' + ar(v.mb) + ' م</button>';
-      return '<div class="sw"><span>' + v.name + (v.sub ? '<small class="sub" style="display:block">' + v.sub + '</small>' : '') + '</span>' +
+        : '<button class="ghost" data-mzg="' + v.id + '"' + (st.running ? ' disabled' : '') + '>⬇ تحميل</button>';
+      var sub = [v.sub, !h && v.mb ? ar(v.mb).replace('.', '٫') + ' ميجا' : ''].filter(Boolean).join(' · ');
+      return '<div class="sw"><span>' + v.name + (sub ? '<small class="sub" style="display:block">' + sub + '</small>' : '') + '</span>' +
         '<span style="display:flex;gap:6px;align-items:center">' + right + '</span></div>';
     }).join('');
     var err = st.error ? '<div class="sub" style="color:var(--warn)">ما قدرناش نحمّل الصوت. اتأكد إن النت شغال وجرّب تاني.</div>' : '';

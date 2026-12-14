@@ -561,7 +561,8 @@ function renderHome(){
   var kd=0;for(var kk in w.kh.pages)if(kk.charAt(0)===ed)kd++;
   view.innerHTML=
    (hj?'<div style="text-align:center;color:var(--muted);margin:-4px 0 8px">'+esc(hj)+'</div>':'')+
-   (UPD?'<div class="card banner" style="background:var(--green)"><div class="row"><span>نسخة جديدة من التطبيق متاحة ('+esc(UPD.name)+')</span><button id="getUpd">تحميل</button></div></div>':'')+
+   (UPD?'<div class="card banner" style="background:var(--green)"><div class="row"><span>🎉 نسخة جديدة من التطبيق متاحة ('+esc(UPD.name)+')</span><button id="getUpd">تحميل</button></div></div>'
+     :(NATIVE&&NS&&NS.versionCode&&!NS.play?'<div class="card"><div class="row"><span>📲 إصدار التطبيق: '+ar(NS.versionCode)+' <small class="sub" id="updTxt">'+(UPD_CHECKED?'· عندك أحدث نسخة ✓':'')+'</small></span><button class="ghost" id="homeChkUpd">التحقق من التحديث</button></div></div>':''))+
    (NATIVE&&S.settings.hourly&&!setupOk()?'<div class="card banner"><div class="row"><span>لضمان وصول التذكير والهاتف مقفل، أكمل الإعداد (دقيقة واحدة).</span><button id="fixSetup">أكمل الإعداد</button></div></div>':'')+
    (NATIVE?'<div class="card" id="muteCard" style="padding:10px 14px"></div>':'')+
    '<div class="card"><div class="chips" id="chips">'+COUNTER_TYPES.map(function(t){return '<button class="chip '+(t.id===cur.id?'on':'')+'" data-id="'+t.id+'">'+esc(t.s)+'</button>'}).join('')+'</div>'+
@@ -580,6 +581,7 @@ function renderHome(){
    '<div class="card"><div class="row"><span>🤍 شارك التطبيق مع أحبابك، والدال على الخير كفاعله</span><button class="pri" id="shareApp" style="flex:0 0 auto">📤 مشاركة</button></div></div>';
   if($('shareApp'))$('shareApp').onclick=shareApp;
   if($('getUpd'))$('getUpd').onclick=function(){Reminder.openUrl({url:UPD.url})};
+  if($('homeChkUpd'))$('homeChkUpd').onclick=function(){var b=this;b.textContent='جارٍ التحقق…';checkUpdate(true);setTimeout(function(){if(!UPD&&$('homeChkUpd')){b.textContent='التحقق من التحديث';$('updTxt').textContent=UPD_CHECKED?'· عندك أحدث نسخة ✓':'· تعذّر التحقق، اتأكد من النت'}},2500)};
   if($('muteCard'))drawMute();
   if($('fixSetup'))$('fixSetup').onclick=function(){go('settings')};
   Array.prototype.forEach.call(view.querySelectorAll('.chip'),function(b){b.onclick=function(){S.sel=b.getAttribute('data-id');persist();renderHome()}});
@@ -877,15 +879,16 @@ function shareApp(){
 }
 
 /* ---------- التحقق من وجود نسخة جديدة (مرة يوميًا) ---------- */
-var UPD=null, RELEASES='https://api.github.com/repos/sayed-elghamry/adhkar-app/releases/latest';
+var UPD=null, UPD_CHECKED=false, RELEASES='https://api.github.com/repos/sayed-elghamry/adhkar-app/releases/latest';
 function checkUpdate(force){
   if(!NATIVE||!NS||!NS.versionCode||NS.play)return; // نسخة جوجل بلاي تتحدّث من المتجر فقط
   var last=+(sGet('upd.last')||0);
   var cached=load('upd.info',null);
   function apply(info){
     if(info&&info.n>NS.versionCode){UPD=info;if(tab==='home')renderHome()}
+    else if(info){UPD_CHECKED=true;var t=document.getElementById('updTxt');if(t)t.textContent='· عندك أحدث نسخة ✓'}
   }
-  if(!force&&Date.now()-last<6*3600e3){apply(cached);return}
+  if(!force&&Date.now()-last<30*60e3){apply(cached);return}
   fetch(RELEASES,{headers:{'Accept':'application/vnd.github+json'}}).then(function(r){return r.ok?r.json():null}).then(function(j){
     if(!j||!j.tag_name)return;
     var m=/(\d+)$/.exec(j.tag_name);if(!m)return;
@@ -910,6 +913,7 @@ if(NATIVE){
     render();
     checkOpen();
     checkUpdate(false);
+    document.addEventListener('visibilitychange',function(){if(!document.hidden)checkUpdate(false)});
     // أول تشغيل: اطلب إذن الإشعارات مباشرة
     if(NS&&!NS.notifications&&!S.askedNotif){
       S.askedNotif=true;persist();

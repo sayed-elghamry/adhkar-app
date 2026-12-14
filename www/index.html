@@ -117,6 +117,7 @@ select{max-width:100%;min-width:0;text-overflow:ellipsis}
 <script src="i18n.js"></script>
 <script src="capacitor.js"></script>
 <script src="adhan.umd.min.js"></script>
+<script src="muezzin.js"></script>
 <script src="prayer.js"></script>
 <script src="extras.js"></script>
 <script>
@@ -757,7 +758,7 @@ function renderSettings(){
    '</div>';
   function mOpts(sel,a,b,st){var o='';for(var m=a;m<=b;m+=st)o+='<option value="'+m+'"'+(m===sel?' selected':'')+'>'+ar(m)+' دقيقة</option>';return o}
   html+='<div class="card"><b style="font-size:18px">الأذان والتذكيرات</b>'+
-    '<div class="sw"><span>صوت الأذان عند كل صلاة<small class="sub" style="display:block">بصوت الشيخ نصر الدين طوبار، للصلوات المفعّلة في «المواقيت»</small></span><input type="checkbox" id="sAdhan" '+(s.adhan!==false?'checked':'')+'></div>'+
+    '<div class="sw"><span>صوت الأذان عند كل صلاة<small class="sub" style="display:block">بصوت '+(NATIVE&&window.Muezzin?esc(Muezzin.name(s)):'الشيخ نصر الدين طوبار')+'، للصلوات المفعّلة في «المواقيت»</small></span><input type="checkbox" id="sAdhan" '+(s.adhan!==false?'checked':'')+'></div>'+
     '<div class="sw"><span>تنبيه قبل كل صلاة<small class="sub" style="display:block">إشعار «أقل من ٥ دقائق تفصل عن موعد صلاة …» للصلوات المفعّلة</small></span><select id="sPrePr">'+[[0,'مقفول'],[5,'قبلها بـ٥ دقائق'],[10,'قبلها بـ١٠ دقائق'],[15,'قبلها بـ١٥ دقيقة']].map(function(x){var v=s.prePrayer==null?5:s.prePrayer;return '<option value="'+x[0]+'"'+(x[0]===v?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select></div>'+
     '<div class="sw"><span>منبّه قبل الفجر<small class="sub" style="display:block">بنغمة منبّه الهاتف ليوقظك قبل الأذان</small></span><select id="sPreFajr">'+[[0,'مقفول'],[5,'قبلها بـ٥ دقائق'],[10,'قبلها بـ١٠ دقائق'],[15,'قبلها بـ١٥ دقيقة']].map(function(x){return '<option value="'+x[0]+'"'+((s.preFajr||0)===x[0]?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select></div>'+
     '<div class="sw"><span>تذكير صلاة الضحى</span><input type="checkbox" id="sDuha" '+(s.duha!==false?'checked':'')+'></div>'+
@@ -770,6 +771,7 @@ function renderSettings(){
     tlbHtml(s)+
     '<div class="row" style="justify-content:flex-start"><button class="ghost" id="testAdhan">جرّب الأذان</button></div>'+
    '</div>'+
+   (NATIVE&&window.Muezzin?Muezzin.html(s):'')+
    '<div class="card"><b style="font-size:18px">المظهر</b>'+
     '<div class="sw"><span>🌐 اللغة · Language</span><select id="sLang"><option value="ar"'+(s.lang!=='en'?' selected':'')+'>العربية</option><option value="en"'+(s.lang==='en'?' selected':'')+'>English</option></select></div>'+
     '<div class="sw"><span>الوضع</span><select id="sTheme"><option value="auto"'+(!s.theme||s.theme==='auto'?' selected':'')+'>تلقائي حسب الهاتف</option><option value="light"'+(s.theme==='light'?' selected':'')+'>نهاري</option><option value="dark"'+(s.theme==='dark'?' selected':'')+'>ليلي</option></select></div>'+
@@ -818,7 +820,8 @@ function renderSettings(){
   $('sLang').onchange=function(){s.lang=this.value;persist();location.reload()};
   $('sFs').onchange=function(){s.fs=+this.value;persist();applyLook()};
   $('sFold').onchange=function(){s.fold=this.checked;persist()};
-  $('testAdhan').onclick=function(){if(Reminder){Reminder.test({kind:5}).catch(function(){})}else{playSalawat('adhan.mp3')}};bind('sEve','eAlarm',syncTimes);
+  if(NATIVE&&window.Muezzin)Muezzin.bind(pctx(),rerenderSettings);
+  $('testAdhan').onclick=function(){if(Reminder){var mv=window.Muezzin?Muezzin.pick(s,'dhuhr',new Date()):'builtin',mo=window.Muezzin&&Muezzin.VOICES.filter(function(v){return v.id===mv})[0];Reminder.test({kind:5,voice:mv==='builtin'?'':mv,who:'بصوت '+(mo?mo.name:'الشيخ نصر الدين طوبار')}).catch(function(){})}else{playSalawat('adhan.mp3')}};bind('sEve','eAlarm',syncTimes);
   $('sMornAt').onchange=function(){s.mAt=+this.value;persist();syncTimes()};
   function tsnd(k,f){return function(){unlockAudio();if(Reminder){Reminder.test({kind:k}).catch(function(){})}else{playSalawat(f)}}}
   $('testMorn').onclick=tsnd(3,'morning.mp3');$('testEve').onclick=tsnd(4,'evening.mp3');

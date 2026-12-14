@@ -197,7 +197,7 @@
       var day = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i, 12);
       var t = timesFor(loc, day);
       if (p.on && p.lat != null) ALARMABLE.forEach(function (k) {
-        if (p.alarms[k] && t[k].getTime() > now) list.push({ t: t[k].getTime(), name: NAMES[k], text: ADHAN_TXT[k] });
+        if (p.alarms[k] && t[k].getTime() > now) list.push({ t: t[k].getTime(), name: NAMES[k], text: ADHAN_TXT[k], voice: window.Muezzin ? Muezzin.voiceFor(st, k, day) : '' });
         // تنبيه قبل الصلاة بدقائق (افتراضي ٥)
         var pre = st.prePrayer == null ? 5 : st.prePrayer, pt = t[k].getTime() - pre * 60000;
         if (pre && p.alarms[k] && pt > now) list.push({ t: pt, kind: 'note', id: 7, name: NAMES[k] + ' ⏳', text: 'أقل من ' + AR(pre) + ' دقائق تفصل عن موعد صلاة ' + NAMES[k], open: 'times' });

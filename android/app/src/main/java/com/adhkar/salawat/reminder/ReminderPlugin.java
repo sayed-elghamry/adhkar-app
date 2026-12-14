@@ -57,8 +57,10 @@ public class ReminderPlugin extends Plugin {
     @PluginMethod
     public void test(PluginCall call) {
         int k = call.getInt("kind", 0);
-        if (k == ReminderScheduler.K_ADHAN)
-            PlaybackService.start(getContext(), k, 7102, "تجربة الأذان", "بصوت الشيخ نصر الدين طوبار", "", true);
+        if (k == ReminderScheduler.K_ADHAN) {
+            AdhanVoices.setNext(getContext(), call.getString("voice", ""));
+            PlaybackService.start(getContext(), k, 7102, "تجربة الأذان", call.getString("who", "بصوت الشيخ نصر الدين طوبار"), "", true);
+        }
         else if (k == ReminderScheduler.K_TALBIYAH)
             PrayerScheduler.showTalbiyah(getContext(), true, null);
         else if (k == ReminderScheduler.K_MORNING || k == ReminderScheduler.K_EVENING)
@@ -264,6 +266,30 @@ public class ReminderPlugin extends Plugin {
 
     @PluginMethod
     public void muteStop(PluginCall call) { Mute.stop(getContext()); muteStatus(call); }
+
+    @PluginMethod
+    public void adhanVoices(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("have", new com.getcapacitor.JSArray(AdhanVoices.ids(getContext())));
+        r.put("running", AdhanVoices.running());
+        r.put("id", AdhanVoices.current());
+        r.put("got", AdhanVoices.got());
+        r.put("size", AdhanVoices.size());
+        r.put("error", AdhanVoices.error());
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void adhanVoiceDownload(PluginCall call) {
+        AdhanVoices.start(getContext(), call.getString("id", ""), call.getString("url", ""));
+        adhanVoices(call);
+    }
+
+    @PluginMethod
+    public void adhanVoiceStop(PluginCall call) { AdhanVoices.stop(); adhanVoices(call); }
+
+    @PluginMethod
+    public void adhanVoiceDelete(PluginCall call) { AdhanVoices.delete(getContext(), call.getString("id", "")); adhanVoices(call); }
 
     @PluginMethod
     public void audioStatus(PluginCall call) {

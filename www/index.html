@@ -581,7 +581,7 @@ function renderHome(){
    '<div class="card"><div class="row"><span>🤍 شارك التطبيق مع أحبابك، والدال على الخير كفاعله</span><button class="pri" id="shareApp" style="flex:0 0 auto">📤 مشاركة</button></div></div>';
   if($('shareApp'))$('shareApp').onclick=shareApp;
   if($('getUpd'))$('getUpd').onclick=function(){Reminder.openUrl({url:UPD.url})};
-  if($('homeChkUpd'))$('homeChkUpd').onclick=function(){var b=this;b.textContent='جارٍ التحقق…';checkUpdate(true);setTimeout(function(){if(!UPD&&$('homeChkUpd')){b.textContent='التحقق من التحديث';$('updTxt').textContent=UPD_CHECKED?'· عندك أحدث نسخة ✓':'· تعذّر التحقق، اتأكد من النت'}},2500)};
+  if($('homeChkUpd'))$('homeChkUpd').onclick=function(){var b=this;b.textContent='جارٍ التحقق…';checkUpdate(true).then(function(ok){if(!UPD&&$('homeChkUpd')){b.textContent='التحقق من التحديث';$('updTxt').textContent=ok?'· عندك أحدث نسخة ✓':'· تعذّر التحقق، اتأكد من النت'}})};
   if($('muteCard'))drawMute();
   if($('fixSetup'))$('fixSetup').onclick=function(){go('settings')};
   Array.prototype.forEach.call(view.querySelectorAll('.chip'),function(b){b.onclick=function(){S.sel=b.getAttribute('data-id');persist();renderHome()}});
@@ -842,8 +842,8 @@ function renderSettings(){
     if($('shareApp2'))$('shareApp2').onclick=shareApp;
     if($('chkUpd'))$('chkUpd').onclick=function(){
       if(UPD){Reminder.openUrl({url:UPD.url});return}
-      var b=this;b.textContent='جارٍ التحقق…';checkUpdate(true);
-      setTimeout(function(){if(!UPD)b.textContent='لديك أحدث نسخة ✓';else rerenderSettings()},2500);
+      var b=this;b.textContent='جارٍ التحقق…';
+      checkUpdate(true).then(function(ok){if(UPD)rerenderSettings();else b.textContent=ok?'لديك أحدث نسخة ✓':'تعذّر التحقق، اتأكد من النت'});
     };
     $('openNotifSet').onclick=function(){Reminder.openNotificationSettings().catch(function(){})};
   }else{
@@ -881,21 +881,29 @@ function shareApp(){
 /* ---------- التحقق من وجود نسخة جديدة (مرة يوميًا) ---------- */
 var UPD=null, UPD_CHECKED=false, RELEASES='https://api.github.com/repos/sayed-elghamry/adhkar-app/releases/latest';
 function checkUpdate(force){
-  if(!NATIVE||!NS||!NS.versionCode||NS.play)return; // نسخة جوجل بلاي تتحدّث من المتجر فقط
+  // يرجّع وعد: true = اتحققنا، false = ما قدرناش (نت أو GitHub)
+  if(!NATIVE||!NS||!NS.versionCode||NS.play)return Promise.resolve(false); // نسخة جوجل بلاي تتحدّث من المتجر فقط
   var last=+(sGet('upd.last')||0);
   var cached=load('upd.info',null);
   function apply(info){
     if(info&&info.n>NS.versionCode){UPD=info;if(tab==='home')renderHome()}
     else if(info){UPD_CHECKED=true;var t=document.getElementById('updTxt');if(t)t.textContent='· عندك أحدث نسخة ✓'}
   }
-  if(!force&&Date.now()-last<30*60e3){apply(cached);return}
-  fetch(RELEASES,{headers:{'Accept':'application/vnd.github+json'}}).then(function(r){return r.ok?r.json():null}).then(function(j){
-    if(!j||!j.tag_name)return;
-    var m=/(\d+)$/.exec(j.tag_name);if(!m)return;
-    var a=(j.assets||[]).filter(function(x){return /\.apk$/.test(x.name)})[0];
-    var info={n:+m[1],name:j.name||j.tag_name,url:a?a.browser_download_url:j.html_url};
-    sSet('upd.last',String(Date.now()));save('upd.info',info);apply(info);
-  }).catch(function(){apply(cached)});
+  if(!force&&Date.now()-last<30*60e3){apply(cached);return Promise.resolve(!!cached)}
+  function got(info){sSet('upd.last',String(Date.now()));save('upd.info',info);apply(info);return true}
+  function viaApi(){
+    return fetch(RELEASES,{headers:{'Accept':'application/vnd.github+json'}}).then(function(r){return r.ok?r.json():null}).then(function(j){
+      if(!j||!j.tag_name)return false;
+      var m=/(\d+)$/.exec(j.tag_name);if(!m)return false;
+      var a=(j.assets||[]).filter(function(x){return /\.apk$/.test(x.name)})[0];
+      return got({n:+m[1],name:j.name||j.tag_name,url:a?a.browser_download_url:j.html_url});
+    });
+  }
+  // الأول من صفحة Releases (مالهاش حد طلبات)، ولو فشلت نجرب الـAPI
+  var p=Reminder&&Reminder.latestRelease?Reminder.latestRelease().then(function(r){
+    return got({n:r.n,name:'نسخة '+r.n,url:'https://github.com/sayed-elghamry/adhkar-app/releases/download/'+r.tag+'/adhkar.apk'});
+  }).catch(viaApi):viaApi();
+  return p.catch(function(){apply(cached);return false});
 }
 
 function checkOpen(){

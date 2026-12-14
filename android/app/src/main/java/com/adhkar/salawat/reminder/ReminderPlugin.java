@@ -338,6 +338,34 @@ public class ReminderPlugin extends Plugin {
         call.resolve(r);
     }
 
+    /** آخر نسخة من صفحة Releases مباشرة (من غير GitHub API اللي ليها حد طلبات بيخلص بسرعة على شبكات الموبايل). */
+    @PluginMethod
+    public void latestRelease(PluginCall call) {
+        new Thread(() -> {
+            java.net.HttpURLConnection con = null;
+            try {
+                con = (java.net.HttpURLConnection) new java.net.URL("https://github.com/sayed-elghamry/adhkar-app/releases/latest").openConnection();
+                con.setInstanceFollowRedirects(false);
+                con.setConnectTimeout(15000);
+                con.setReadTimeout(15000);
+                con.setRequestMethod("HEAD");
+                con.setRequestProperty("User-Agent", "AdhkarApp/1.0 (Android)");
+                con.getResponseCode();
+                String loc = con.getHeaderField("Location");
+                java.util.regex.Matcher m = loc == null ? null : java.util.regex.Pattern.compile("/tag/([A-Za-z_-]*?(\\d+))$").matcher(loc);
+                if (m == null || !m.find()) { call.reject("no tag"); return; }
+                JSObject r = new JSObject();
+                r.put("tag", m.group(1));
+                r.put("n", Integer.parseInt(m.group(2)));
+                call.resolve(r);
+            } catch (Exception e) {
+                call.reject("net");
+            } finally {
+                if (con != null) con.disconnect();
+            }
+        }, "latest-release").start();
+    }
+
     @PluginMethod
     public void shamarlyDownload(PluginCall call) {
         if (call.hasOption("src")) ShamarlyDownloader.setSrc(call.getString("src"));

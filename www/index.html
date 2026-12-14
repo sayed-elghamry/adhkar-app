@@ -889,7 +889,10 @@ function checkUpdate(force){
     if(info&&info.n>NS.versionCode){UPD=info;if(tab==='home')renderHome()}
     else if(info){UPD_CHECKED=true;var t=document.getElementById('updTxt');if(t)t.textContent='· عندك أحدث نسخة ✓'}
   }
-  if(!force&&Date.now()-last<30*60e3){apply(cached);return Promise.resolve(!!cached)}
+  // طريقة صفحة Releases مالهاش حد طلبات، فبنتحقق كل ما التطبيق يتفتح أو يرجعله. الـAPI القديم بس هو اللي محتاج تهدئة
+  var native=!!(Reminder&&Reminder.latestRelease);
+  if(!force&&!native&&Date.now()-last<30*60e3){apply(cached);return Promise.resolve(!!cached)}
+  if(!force&&native&&Date.now()-last<60e3){apply(cached);return Promise.resolve(!!cached)}
   function got(info){sSet('upd.last',String(Date.now()));save('upd.info',info);apply(info);return true}
   function viaApi(){
     return fetch(RELEASES,{headers:{'Accept':'application/vnd.github+json'}}).then(function(r){return r.ok?r.json():null}).then(function(j){

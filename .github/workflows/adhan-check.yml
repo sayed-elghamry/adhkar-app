@@ -10,7 +10,7 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null
-          pip install -q faster-whisper
+          pip install -q faster-whisper "av<14"
       - name: Download + transcribe
         run: |
           cat > list.txt <<'L'
@@ -41,11 +41,12 @@ jobs:
           import sys, glob, os
           from faster_whisper import WhisperModel
           m = WhisperModel("small", device="cpu", compute_type="int8")
-          for f in sorted(glob.glob("a/*.mp3")):
+          for f in sorted(glob.glob("a/*.wav")):
               print("=====", os.path.basename(f), flush=True)
               try:
                   segs, info = m.transcribe(f, language="ar", beam_size=1, vad_filter=False)
                   for s in segs: print(f"[{s.start:6.1f}-{s.end:6.1f}] {s.text}", flush=True)
               except Exception as e: print("ERR", e)
           P
+          for f in a/*.mp3; do ffmpeg -v error -y -i "$f" -ac 1 -ar 16000 "${f%.mp3}.wav"; done
           python t.py

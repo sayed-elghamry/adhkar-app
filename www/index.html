@@ -822,7 +822,7 @@ function renderSettings(){
   $('sFs').onchange=function(){s.fs=+this.value;persist();applyLook()};
   $('sFold').onchange=function(){s.fold=this.checked;persist()};
   if(NATIVE&&window.Muezzin)Muezzin.bind(pctx(),rerenderSettings);
-  $('testAdhan').onclick=function(){if(Reminder){var mv=window.Muezzin?Muezzin.pick(s,'dhuhr',new Date()):'builtin',mo=window.Muezzin&&Muezzin.VOICES.filter(function(v){return v.id===mv})[0];Reminder.test({kind:5,voice:mv==='builtin'?'':mv,who:'بصوت '+(mo?mo.name:'الشيخ نصر الدين طوبار')}).catch(function(){})}else{playSalawat('adhan.mp3')}};bind('sEve','eAlarm',syncTimes);
+  $('testAdhan').onclick=function(){if(Reminder){var mv=window.Muezzin?Muezzin.pick(s,'dhuhr'):'builtin';Reminder.test({kind:5,voice:mv==='builtin'?'':mv,who:'بصوت '+(window.Muezzin?Muezzin.who(s,'dhuhr'):'الشيخ نصر الدين طوبار')}).catch(function(){})}else{playSalawat('adhan.mp3')}};bind('sEve','eAlarm',syncTimes);
   $('sMornAt').onchange=function(){s.mAt=+this.value;persist();syncTimes()};
   function tsnd(k,f){return function(){unlockAudio();if(Reminder){Reminder.test({kind:k}).catch(function(){})}else{playSalawat(f)}}}
   $('testMorn').onclick=tsnd(3,'morning.mp3');$('testEve').onclick=tsnd(4,'evening.mp3');

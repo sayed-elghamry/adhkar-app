@@ -70,6 +70,16 @@ public final class AdhanVoices {
 
     public static void delete(Context c, String id) { file(c, id).delete(); }
 
+    /** أذان من ملف على موبايل المستخدم (بيتحفظ كما هو) */
+    public static boolean importFile(Context c, String id, byte[] data) {
+        if (safe(id).isEmpty() || data == null || data.length < 20_000) return false;
+        File out = file(c, id), tmp = new File(out.getParentFile(), out.getName() + ".part");
+        try (FileOutputStream fo = new FileOutputStream(tmp)) { fo.write(data); }
+        catch (Exception e) { tmp.delete(); return false; }
+        if (out.exists()) out.delete();
+        return tmp.renameTo(out);
+    }
+
     private static boolean fetch(String url0, File out) {
         File tmp = new File(out.getParentFile(), out.getName() + ".part");
         HttpURLConnection con = null;

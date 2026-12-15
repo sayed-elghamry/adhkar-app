@@ -354,12 +354,17 @@
     }
     var now = new Date(), t = timesFor(p, now), np = nextPrayer(p);
     var q = A.Qibla(new A.Coordinates(p.lat, p.lng));
+    var MZ = !!(ctx.R && ctx.R.adhanVoices && window.Muezzin && Muezzin.ready());
+    if (ctx.R && ctx.R.adhanVoices && window.Muezzin && !Muezzin.ready()) Muezzin.refresh(ctx.R).then(function () { if (document.getElementById('pCount')) render(); });
     var rows = ORDER.map(function (k) {
       var isNext = np && np.key === k && t[k] > now;
-      return '<div class="sw" style="' + (isNext ? 'background:rgba(31,107,79,.08);border-radius:10px;padding-inline:8px' : '') + '"><span>' + (isNext ? '<b>' : '') + NAMES[k] + (isNext ? '</b>' : '') + '</span>' +
+      var sub = MZ && ALARMABLE.indexOf(k) >= 0 && p.alarms[k];
+      return '<div class="sw" style="' + (isNext ? 'background:rgba(31,107,79,.08);border-radius:10px;padding-inline:8px;' : '') + (sub ? 'border-bottom:none' : '') + '"><span>' + (isNext ? '<b>' : '') + NAMES[k] + (isNext ? '</b>' : '') + '</span>' +
         '<span style="display:flex;gap:12px;align-items:center"><b>' + fmt(t[k]) + '</b>' +
         (ALARMABLE.indexOf(k) >= 0 ? '<input type="checkbox" class="pAl" data-k="' + k + '" ' + (p.alarms[k] ? 'checked' : '') + ' aria-label="منبّه">' : '<span style="width:22px"></span>') +
-        '</span></div>';
+        '</span></div>' +
+        // جنب كل صلاة: المؤذن + صامت/صوت (في تطبيق أندرويد)
+        (sub ? '<div class="sw" style="padding-top:0"><span class="sub">🎙 المؤذن</span>' + Muezzin.ctl(ctx.S.settings || {}, k) + '</div>' : '');
     }).join('');
     v.innerHTML =
       '<div class="card" style="text-align:center"><div class="sub">' + esc(hijri(now)) + '</div>' +
@@ -368,7 +373,7 @@
         '<div class="sub">📍 ' + esc(p.place || '') + ' · <a href="#" id="pChange" style="color:var(--green)">تغيير</a></div></div>' +
       '<div class="card"><div class="row"><b style="font-size:17px">مواقيت اليوم</b><span class="sub">المنبّه</span></div>' + rows +
         '<div class="sw"><span>تشغيل منبّه الصلوات</span><input type="checkbox" id="pOn" ' + (p.on ? 'checked' : '') + '></div>' +
-        '<div class="sub" style="line-height:1.8">يعمل المنبّه والهاتف مقفل لمدة شهرين من آخر فتح للتطبيق، ويتجدد تلقائيًا كلما فتحته.</div></div>' +
+        '<div class="sub" style="line-height:1.8">' + (MZ ? '🔔 = بصوت الأذان · 🔕 = إشعار بس من غير صوت. لتحميل مشايخ تانية أو إضافة أذان من موبايلك: الإعدادات ← «مؤذن كل صلاة».<br>' : '') + 'يعمل المنبّه والهاتف مقفل لمدة شهرين من آخر فتح للتطبيق، ويتجدد تلقائيًا كلما فتحته.</div></div>' +
       '<div class="card" style="text-align:center"><b style="font-size:17px">اتجاه القبلة</b>' +
         '<div class="sub" style="margin:4px 0">' + AR(Math.round(q)) + '° من الشمال</div>' +
         '<div style="position:relative;width:240px;height:240px;margin:10px auto">' +
@@ -404,8 +409,9 @@
       if (p.on && ctx.R && ctx.R.requestNotifications) ctx.R.requestNotifications().catch(function () {});
     };
     Array.prototype.forEach.call(v.querySelectorAll('.pAl'), function (b) {
-      b.onchange = function () { p.alarms[b.dataset.k] = b.checked; ctx.persist(); syncAlarms(); };
+      b.onchange = function () { p.alarms[b.dataset.k] = b.checked; ctx.persist(); syncAlarms(); render(); };
     });
+    if (MZ) { ctx.S.settings = ctx.S.settings || {}; Muezzin.bindCtl(ctx, v, function () { var y = window.scrollY; render(); window.scrollTo(0, y); }); }
     document.getElementById('pMethod').onchange = function () {
       if (this.value === 'auto') { p.methodAuto = true; autoMethod(p); } else { p.methodAuto = false; p.method = this.value; }
       ctx.persist(); syncAlarms(); render();

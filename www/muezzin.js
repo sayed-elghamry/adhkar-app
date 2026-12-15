@@ -75,14 +75,33 @@
     return R.adhanVoices().then(function (r) { loaded = true; st = r || st; st.have = (st.have || []).concat(['builtin']); return st; }).catch(function () { return st; });
   }
 
+  /** اختيار المؤذن + زرار 🔔/🔕 لصلاة واحدة (في الإعدادات وفي صفحة المواقيت) */
+  function ctl(s, k) {
+    S0 = s;
+    var mute = silent(s, k), cur = pick(s, k);
+    return '<span style="display:flex;gap:6px;align-items:center">' +
+      '<select data-mzk="' + k + '"' + (mute ? ' disabled style="opacity:.45"' : '') + '>' +
+      avail(s, k).map(function (id) { return '<option value="' + id + '"' + (id === cur ? ' selected' : '') + '>' + short(id) + '</option>'; }).join('') +
+      '</select><button class="ghost" data-mzm="' + k + '" aria-label="صامت أو صوت" style="min-width:44px">' + (mute ? '🔕' : '🔔') + '</button></span>';
+  }
+  function bindCtl(ctx, root, after) {
+    var s = ctx.S.settings;
+    if (!loaded && ctx.R) { refresh(ctx.R).then(after); return; }
+    S0 = s;
+    if (migrate(s)) ctx.persist();
+    function changed() { ctx.persist(); if (window.Prayer && window.adhan) Prayer.sync(ctx); after(); }
+    Array.prototype.forEach.call(root.querySelectorAll('[data-mzk]'), function (el) {
+      el.onchange = function () { s.muezzinPer = s.muezzinPer || {}; s.muezzinPer[el.dataset.mzk] = this.value; s.muezzinV2 = true; changed(); };
+    });
+    Array.prototype.forEach.call(root.querySelectorAll('[data-mzm]'), function (b) {
+      b.onclick = function () { s.adhanMute = s.adhanMute || {}; var k = b.dataset.mzm; s.adhanMute[k] = !s.adhanMute[k]; changed(); };
+    });
+  }
+
   function html(s) {
     S0 = s;
     var rows = KEYS.map(function (k) {
-      var mute = silent(s, k), cur = pick(s, k);
-      return '<div class="sw"><span><b>' + PNAME[k] + '</b></span><span style="display:flex;gap:6px;align-items:center">' +
-        '<select data-mzk="' + k + '"' + (mute ? ' disabled style="opacity:.45"' : '') + '>' +
-        avail(s, k).map(function (id) { return '<option value="' + id + '"' + (id === cur ? ' selected' : '') + '>' + short(id) + '</option>'; }).join('') +
-        '</select><button class="ghost" data-mzm="' + k + '" aria-label="صامت أو صوت" style="min-width:44px">' + (mute ? '🔕' : '🔔') + '</button></span></div>';
+      return '<div class="sw"><span><b>' + PNAME[k] + '</b></span>' + ctl(s, k) + '</div>';
     }).join('');
     var list = VOICES.concat(mine(s).map(function (m) { return V(m.id); })).filter(Boolean).map(function (v) {
       var h = has(v.id), busy = st.running && st.id === v.id;
@@ -130,12 +149,7 @@
       }, 700);
     }
     function each(sel, f) { Array.prototype.forEach.call(card.querySelectorAll(sel), f); }
-    each('[data-mzk]', function (el) {
-      el.onchange = function () { s.muezzinPer = s.muezzinPer || {}; s.muezzinPer[el.dataset.mzk] = this.value; s.muezzinV2 = true; changed(); };
-    });
-    each('[data-mzm]', function (b) {
-      b.onclick = function () { s.adhanMute = s.adhanMute || {}; var k = b.dataset.mzm; s.adhanMute[k] = !s.adhanMute[k]; changed(); };
-    });
+    bindCtl(ctx, card, rerender);
     each('[data-mzg]', function (b) {
       b.onclick = function () {
         var v = V(b.dataset.mzg); if (!v || !R) return;
@@ -189,7 +203,7 @@
     }
   }
 
-  window.Muezzin = { VOICES: VOICES, html: html, bind: bind, refresh: refresh, voiceFor: voiceFor, pick: pick, silent: silent,
+  window.Muezzin = { VOICES: VOICES, html: html, bind: bind, ctl: ctl, bindCtl: bindCtl, ready: function () { return loaded; }, refresh: refresh, voiceFor: voiceFor, pick: pick, silent: silent,
     who: function (s, key) { S0 = s; return V(pick(s, key)).name; },
     name: function (s) {
       S0 = s;

@@ -43,6 +43,13 @@ body.reading header,body.reading nav{display:none}
 :root[data-theme=dark] .q-page{background:#16130c;color:#efe7d2;border-color:#3a311d}
 .q-line{font-family:'KFGQPC HAFS Uthmanic Script',serif;font-size:var(--qfs,22px);line-height:1.95;text-align:justify;text-align-last:justify;white-space:nowrap;direction:rtl}
 .q-line.c{text-align:center;text-align-last:center}
+.q-page.qflow{text-align:justify;text-align-last:start;line-height:2.1}
+.q-page.qflow .q-line{display:inline;white-space:normal;line-height:2.1}
+.q-page.qflow .q-line::after{content:' '}
+.q-page.qflow .q-sura,.q-page.qflow .q-bsm{text-align-last:center}
+.q-zm{display:flex;gap:6px;align-items:center;justify-content:center;margin:4px 0 0}
+.q-zm .q-btn{padding:6px 14px;font-weight:700}
+.q-zm span{font-size:13px;color:var(--muted);min-width:64px;text-align:center}
 .q-sura{margin:8px 0 4px;border:2px solid var(--gold);border-radius:10px;padding:4px;text-align:center;font:700 17px 'Amiri',serif;color:var(--green);background:linear-gradient(90deg,transparent,rgba(184,137,43,.12),transparent)}
 .q-bsm{font-family:'KFGQPC HAFS Uthmanic Script',serif;font-size:var(--qfs,22px);text-align:center;line-height:1.9}
 .q-foot{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;padding:6px 4px 0}
@@ -127,14 +134,21 @@ function Q() {
   return ctx.S.quran;
 }
 
+const MZ = [1, 1.25, 1.5, 1.75, 2, 2.5];   // درجات تكبير خط مصحف المدينة
+function mz() { const z = +Q().mz; return MZ.indexOf(z) >= 0 ? z : 1; }
+function zLabel() { const z = mz(); return z === 1 ? 'حجم الصفحة' : 'الخط ' + AR(Math.round(z * 100)) + '٪'; }
 function fitFont(el) {
   // قِس أطول سطر ثم صغّر الخط حتى يتسع كل سطر لعرض الصفحة
+  el.classList.remove('qflow');
   const avail = el.clientWidth - 22;
   let fs = 30;
   el.style.setProperty('--qfs', fs + 'px');
   let widest = 1;
   el.querySelectorAll('.q-line > span').forEach((sp) => { widest = Math.max(widest, sp.getBoundingClientRect().width); });
   fs = Math.max(12, Math.min(34, fs * avail / widest * 0.985));
+  // عند التكبير: يزيد الخط وتنساب الأسطر لتملأ عرض الشاشة (بدل أسطر الصفحة الثابتة)
+  const z = mz();
+  if (z > 1) { el.classList.add('qflow'); fs *= z; }
   el.style.setProperty('--qfs', fs.toFixed(2) + 'px');
 }
 
@@ -184,7 +198,9 @@ function renderPage(m) {
       '<button class="q-btn" id="qBack">☰</button>' +
       '<div class="ttl">' + esc(surahOfPage(m, n)) + '<small>الصفحة ' + AR(n) + ' · الجزء ' + AR(juz ? juz.number : '') + '</small></div>' +
       '<button class="q-btn" id="qMark" aria-label="علامة"' + (bmi >= 0 ? ' style="background:' + BM_DEF[bmi][1] + ';color:#fff;border-color:' + BM_DEF[bmi][1] + '"' : '') + '>🔖</button>' +
-    '</div></div>' +
+    '</div>' +
+    '<div class="q-zm"><button class="q-btn" id="qZin" aria-label="تكبير الخط">أ+</button><span id="qZv">' + zLabel() + '</span><button class="q-btn" id="qZout" aria-label="تصغير الخط">أ−</button></div>' +
+    '</div>' +
     '<div class="q-page' + (dk ? ' dk' : '') + '" id="qPage" style="background:' + th[3] + ';color:' + th[4] + (th[0] === 'orig' ? '' : ';border-color:' + th[3]) + (th[0] === 'bright' ? ';font-weight:600' : '') + '">' + pageHtml(m, n) + '</div>' +
     '<div class="q-bar" style="margin-top:6px">' +
       '<button class="q-btn" id="qNext">→ التالية</button>' +
@@ -197,6 +213,13 @@ function renderPage(m) {
   const pg = document.getElementById('qPage');
   fitFont(pg);
   window.onresize = () => { const e = document.getElementById('qPage'); if (e) fitFont(e); };
+  const zoom = (d) => {
+    const i = Math.max(0, Math.min(MZ.length - 1, MZ.indexOf(mz()) + d));
+    q.mz = MZ[i]; ctx.persist(); fitFont(pg);
+    document.getElementById('qZv').textContent = zLabel();
+  };
+  document.getElementById('qZin').onclick = () => zoom(1);
+  document.getElementById('qZout').onclick = () => zoom(-1);
   const go = (d) => { const t = n + d; if (t >= 1 && t <= m.pageCount) { q.page = t; renderPage(m); window.scrollTo(0, 0); } };
   document.getElementById('qNext').onclick = () => go(1);
   document.getElementById('qPrev').onclick = () => go(-1);

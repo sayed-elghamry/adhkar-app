@@ -173,11 +173,12 @@ public final class PrayerScheduler {
         try { NotificationManagerCompat.from(c).notify(7103, b.build()); } catch (SecurityException ignored) {}
     }
 
-    static void show(Context c, String name) { show(c, name, "", ""); }
+    static void show(Context c, String name) { show(c, name, "", "", false); }
 
-    static void show(Context c, String name, String text0, String voice) {
+    /** silent: المستخدم مختار الصلاة دي «صامت» → إشعار بس من غير صوت الأذان */
+    static void show(Context c, String name, String text0, String voice, boolean silent) {
         final String text = text0 == null || text0.isEmpty() ? "حيّ على الصلاة، حيّ على الفلاح" : text0;
-        if (prefs(c).getBoolean("adhan", true)) {
+        if (!silent && prefs(c).getBoolean("adhan", true)) {
             AdhanVoices.setNext(c, voice);
             PlaybackService.start(c, ReminderScheduler.K_ADHAN, NOTIF, "حان الآن موعد صلاة " + name, text, "", false);
             return;
@@ -196,6 +197,8 @@ public final class PrayerScheduler {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setContentIntent(content);
+        // «صامت» للصلاة دي: الإشعار من غير نغمة
+        if (silent) b.setSilent(true);
         try { NotificationManagerCompat.from(c).notify(NOTIF, b.build()); } catch (SecurityException ignored) {}
     }
 
@@ -244,7 +247,7 @@ public final class PrayerScheduler {
                     } else if ("note".equals(kind)) {
                         showNote(c, 7500 + p.optInt("id", 0), p.optString("name", ""), p.optString("text", ""), p.optString("open", ""));
                     } else {
-                        show(c, p.optString("name", ""), p.optString("text", ""), p.optString("voice", ""));
+                        show(c, p.optString("name", ""), p.optString("text", ""), p.optString("voice", ""), p.optBoolean("silent", false));
                     }
                 }
             } catch (Exception ignored) {

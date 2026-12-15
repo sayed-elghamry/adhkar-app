@@ -286,6 +286,15 @@ public class ReminderPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void adhanVoiceImport(PluginCall call) {
+        try {
+            byte[] b = android.util.Base64.decode(call.getString("data", ""), android.util.Base64.DEFAULT);
+            AdhanVoices.importFile(getContext(), call.getString("id", ""), b);
+        } catch (Exception ignored) {}
+        adhanVoices(call);
+    }
+
+    @PluginMethod
     public void adhanVoiceStop(PluginCall call) { AdhanVoices.stop(); adhanVoices(call); }
 
     @PluginMethod

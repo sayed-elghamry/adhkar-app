@@ -112,6 +112,7 @@
     maghrib: 'بادر بصلاة المغرب. «لا تزال أمتي بخير ما لم يؤخروا المغرب حتى تشتبك النجوم» (رواه أبو داود)',
     isha: 'اجعل ختام يومك بين يدي الرحمن. «من صلى العشاء في جماعة فكأنما قام نصف الليل» (رواه مسلم)'
   };
+  var IFTAR_TXT = 'حان وقت الإفطار 🌙 «ذهب الظمأ، وابتلّت العروق، وثبت الأجر إن شاء الله» (رواه أبو داود)';
   var ctx = null;
   function P() {
     var S = ctx.S;
@@ -138,29 +139,72 @@
     return AR((h % 12 || 12) + ':' + String(m).padStart(2, '0')) + ' ' + (h >= 12 ? 'م' : 'ص');
   }
   // تعديل يدوي للتاريخ الهجري (±٢ يوم) ليوافق رؤية الهلال في بلد المستخدم
-  function adjD(d) {
-    var a = ctx && ctx.S && ctx.S.settings ? (ctx.S.settings.hijriAdj | 0) : 0;
-    return a ? new Date(d.getTime() + a * 864e5) : d;
-  }
-  function hijriDay(d) {
-    d = adjD(d);
-    try { return parseInt(new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { day: 'numeric' }).format(d), 10) || 0; } catch (e) { return 0; }
-  }
-  // [الشهر، اليوم] بالتقويم الهجري (أم القرى)
-  function hijriMD(d) {
-    d = adjD(d);
+  var UQ = null;
+  function uq(d) { // [الشهر، اليوم] بتقويم أم القرى من غير أي تعديل
     try {
-      var p = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { month: 'numeric', day: 'numeric' }).formatToParts(d), m = 0, dd = 0;
-      p.forEach(function (x) { if (x.type === 'month') m = +x.value; if (x.type === 'day') dd = +x.value; });
+      if (!UQ) UQ = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { month: 'numeric', day: 'numeric' });
+      var m = 0, dd = 0;
+      UQ.formatToParts(d).forEach(function (x) { if (x.type === 'month') m = +x.value; if (x.type === 'day') dd = +x.value; });
       return [m, dd];
     } catch (e) { return [0, 0]; }
   }
+  function sets() { return (ctx && ctx.S && ctx.S.settings) || {}; }
+  function noon(d, k) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + (k || 0), 12); }
+  function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function parseD(s) { var a = String(s).split('-'); return new Date(+a[0], a[1] - 1, +a[2], 12); }
+  function dayDiff(a, b) { return Math.round((Date.UTC(a.getFullYear(), a.getMonth(), a.getDate()) - Date.UTC(b.getFullYear(), b.getMonth(), b.getDate())) / 864e5); }
+  function adjD(d) {
+    var a = sets().hijriAdj | 0;
+    return a ? new Date(d.getTime() + a * 864e5) : d;
+  }
+  // رمضان بعد ثبوت الرؤية: {start:'2027-02-08', len:29|30, ok} يثبّت بداية الشهر ونهايته، ويمشي على كل التواريخ من شعبان لشوال
+  function fixMD(d) {
+    var f = sets().ramFix; if (!f || !f.start) return null;
+    var n = dayDiff(d, parseD(f.start));
+    var late = f.base ? dayDiff(parseD(f.start), parseD(f.base)) : 0; // تأخرت البداية عن الحساب بكام يوم
+    if (n < (late > 0 ? -29 : -3) || n > f.len + 27) return null;
+    if (n >= 0 && n < f.len) return [9, n + 1];
+    if (n >= f.len) return [10, n - f.len + 1];
+    var m = uq(adjD(late > 0 ? noon(d, -late) : d)); // الأيام اللي قبل البداية تفضل شعبان
+    return m[0] === 9 ? [8, 30] : m;
+  }
+  function hijriMD(d) { return fixMD(d) || uq(adjD(d)); }
+  function hijriDay(d) { return hijriMD(d)[1]; }
+  // نص التاريخ الهجري كامل، متوافق مع hijriMD
+  function hijriStr(loc, d) {
+    try {
+      var f = new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'long', year: 'numeric' });
+      var w = fixMD(d); if (!w) return f.format(adjD(d));
+      var near = null;
+      for (var k = 0; k <= 4; k++) for (var g = -1; g <= 1; g += 2) {
+        var x = new Date(d.getTime() + k * g * 864e5), m = uq(x);
+        if (m[0] === w[0]) { if (m[1] === w[1]) return f.format(x); near = near || x; }
+      }
+      if (!near) return f.format(adjD(d));
+      // يوم ٣٠ في شهر حسابه ٢٩: نفس الشهر والسنة ونبدّل رقم اليوم
+      var nf = new Intl.NumberFormat(/nu-latn/.test(loc) || /^en/.test(loc) ? 'en' : 'ar-EG');
+      return f.formatToParts(near).map(function (p) { return p.type === 'day' ? nf.format(w[1]) : p.value; }).join('');
+    } catch (e) { return ''; }
+  }
+  /** رمضان الحالي أو القادم: {start, len, eid, ok}. يفضل يرجّع رمضان اللي خلص لحد ٣ شوال */
+  function ramadan(now) {
+    now = noon(now || new Date());
+    var md = hijriMD(now), s;
+    if (md[0] === 9) s = noon(now, 1 - md[1]);
+    else if (md[0] === 10 && md[1] <= 3) { s = noon(now, -md[1]); s = noon(s, 1 - hijriMD(s)[1]); }
+    else {
+      var ahead = (9 - md[0] + 12) % 12 || 12;
+      var g = noon(now, Math.round(ahead * 29.53) - md[1] + 1);
+      for (var k = -6; k <= 6 && !s; k++) { var x = noon(g, k), m = hijriMD(x); if (m[0] === 9 && m[1] === 1) s = x; }
+      if (!s) return null;
+    }
+    var len = 29; if (hijriMD(noon(s, 29))[0] === 9) len = 30;
+    var f = sets().ramFix;
+    return { start: s, len: len, eid: noon(s, len), ok: !!(f && f.ok && f.start === ymd(s)) };
+  }
   // أيام يحرم صيامها: العيدان وأيام التشريق
   function noFast(md) { return (md[0] === 10 && md[1] === 1) || (md[0] === 12 && md[1] >= 10 && md[1] <= 13); }
-  function hijri(d) {
-    d = adjD(d);
-    try { return new Intl.DateTimeFormat(window.LANG === 'en' ? 'en-u-ca-islamic-umalqura' : 'ar-EG-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(d); } catch (e) { return ''; }
-  }
+  function hijri(d) { return hijriStr(window.LANG === 'en' ? 'en-u-ca-islamic-umalqura' : 'ar-EG-u-ca-islamic-umalqura', d); }
 
   /** الصلاة القادمة: {key, name, at} */
   function nextPrayer(p) {
@@ -193,13 +237,16 @@
     // بدون موقع: نحسب المغرب على القاهرة حتى يعمل تنبيه أذكار المساء
     var loc = p.lat == null ? { lat: 30.0444, lng: 31.2357, method: p.method, madhab: p.madhab } : p;
     var list = [], d = new Date(), now = Date.now();
+    var hasLoc = p.lat != null, imsakMin = st.imsakMin == null ? 10 : st.imsakMin, ram = ramadan();
     for (var i = 0; i < 60; i++) {
       var day = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i, 12);
-      var t = timesFor(loc, day);
+      var t = timesFor(loc, day), inRam = hijriMD(day)[0] === 9;
       if (p.on && p.lat != null) ALARMABLE.forEach(function (k) {
-        if (p.alarms[k] && t[k].getTime() > now) list.push({ t: t[k].getTime(), name: NAMES[k], text: ADHAN_TXT[k], voice: window.Muezzin ? Muezzin.voiceFor(st, k) : '', silent: window.Muezzin ? Muezzin.silent(st, k) : false });
+        if (p.alarms[k] && t[k].getTime() > now) list.push({ t: t[k].getTime(), name: NAMES[k], text: inRam && k === 'maghrib' && st.iftar !== false ? IFTAR_TXT : ADHAN_TXT[k], voice: window.Muezzin ? Muezzin.voiceFor(st, k) : '', silent: window.Muezzin ? Muezzin.silent(st, k) : false });
         // تنبيه قبل الصلاة بدقائق (افتراضي ٥)
         var pre = st.prePrayer == null ? 5 : st.prePrayer, pt = t[k].getTime() - pre * 60000;
+        // في رمضان: تنبيه الإمساك ودعاء ما قبل المغرب يغنيان عن التنبيه لو نفس الدقيقة
+        if (inRam && ((k === 'fajr' && st.imsak !== false && pre === imsakMin) || (k === 'maghrib' && st.iftarDua !== false && pre === 10))) pre = 0;
         if (pre && p.alarms[k] && pt > now) list.push({ t: pt, kind: 'note', id: 7, name: NAMES[k] + ' ⏳', text: 'أقل من ' + AR(pre) + ' دقائق تفصل عن موعد صلاة ' + NAMES[k], open: 'times' });
       });
       var mt = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i, Math.floor(mAt / 60), mAt % 60).getTime();
@@ -236,6 +283,29 @@
         if (why.length && nt > now) list.push({ t: nt, kind: 'note', id: 3, name: 'تذكير بالصيام غدًا', text: 'غدًا: ' + why.join('، و') + '. لا تنسَ نية الصيام والسحور، فإن في السحور بركة.' });
       }
     }
+    // رمضان: الإمساك والإفطار والدعاء والعشر الأواخر وزكاة الفطر وتكبيرات العيد
+    if (ram) {
+      var rn = function (t, id, name, text) { if (t > now && t < now + 60 * 864e5) list.push({ t: t, kind: 'note', id: id, name: name, text: text, open: 'ramadan' }); };
+      for (var ri = 0; ri < ram.len; ri++) {
+        var rd = noon(ram.start, ri), rt = timesFor(loc, rd), at = function (h, m) { return new Date(rd.getFullYear(), rd.getMonth(), rd.getDate(), h, m).getTime(); };
+        // مواعيد الفطر والإمساك لا تُرسل إلا لو المدينة محددة، حتى لا يفطر أحد على توقيت مدينة أخرى
+        if (st.suhoor !== false) { var sh = rt.fajr.getTime() - 45 * 60000; if (sh > now && sh < now + 60 * 864e5) list.push({ t: sh, kind: 'prefajr', name: 'وقت السحور 🌙', text: 'باقي ٤٥ دقيقة على أذان الفجر. «تسحّروا فإن في السحور بركة» (متفق عليه)' }); }
+        if (hasLoc) {
+          if (st.imsak !== false) rn(rt.fajr.getTime() - imsakMin * 60000, 8, 'وقت الإمساك ⏳', 'باقي ' + AR(imsakMin) + (imsakMin > 10 ? ' دقيقة' : ' دقائق') + ' على أذان الفجر. الإمساك احتياط، والصيام يبدأ من أذان الفجر.');
+          if (st.iftarDua !== false) rn(rt.maghrib.getTime() - 10 * 60000, 9, 'ادعُ قبل الإفطار 🤲', 'باقي ١٠ دقائق على المغرب. قال ﷺ: «ثلاث دعوات مستجابات: دعوة الصائم، ودعوة المظلوم، ودعوة المسافر» (صحيح الجامع).');
+          if (st.iftar !== false && !(p.on && p.alarms.maghrib)) rn(rt.maghrib.getTime(), 10, 'حان وقت الإفطار 🌙', IFTAR_TXT.replace('حان وقت الإفطار 🌙 ', ''));
+        }
+        // ليلة وترية: مساء اليوم السابق (ليلة ٢١ لها تذكير «العشر الأواخر» في المناسبات)
+        var nx = ri + 2;
+        if (st.witr10 !== false && nx >= 21 && nx <= ram.len && nx % 2 === 1 && !(nx === 21 && st.occ !== false)) rn(at(20, 30), 11, 'الليلة ليلة ' + AR(nx) + ' من رمضان ✨', 'ليلة وترية من العشر الأواخر. «تحرّوا ليلة القدر في الوتر من العشر الأواخر من رمضان» (متفق عليه). وأكثِر من: «اللهم إنك عفو تحب العفو فاعفُ عني».');
+        if (st.fitr !== false && (ri === 26 || ri === 28)) rn(at(11, 0), 12, 'زكاة الفطر 🌾', 'لو لسه ما أخرجتهاش، أخرجها قبل صلاة العيد. «من أدّاها قبل الصلاة فهي زكاة مقبولة، ومن أدّاها بعد الصلاة فهي صدقة من الصدقات» (رواه أبو داود).');
+        if (ri === ram.len - 1) {
+          var sure = ram.ok || ram.len === 30, TK = '«الله أكبر الله أكبر، لا إله إلا الله، والله أكبر الله أكبر، ولله الحمد».';
+          if (st.takbir !== false) rn(rt.maghrib.getTime() + 20 * 60000, 13, sure ? 'ليلة العيد 🌙 كبّروا الله' : 'الليلة تحرّي هلال شوال 🌙',
+            sure ? TK + ' من غروب شمس آخر رمضان إلى صلاة العيد.' : 'لو ثبت أن بكرة العيد، ابدأ التكبير: ' + TK + ' ولو رمضان ٣٠ يوم، المس هنا واختار «٣٠ يوم» عشان السحور والإفطار يفضلوا شغالين.');
+        }
+      }
+    }
     // المناسبات الهجرية ورمضان
     if (st.occ !== false) {
       for (var oi = 0; oi < 60; oi++) {
@@ -248,16 +318,14 @@
         if (nmd[0] === 1 && nmd[1] === 9) add(eve, 'غدًا تاسوعاء 🌙', 'يُستحب صيام التاسع مع العاشر من المحرم، قال ﷺ: «لئن بقيت إلى قابل لأصومن التاسع» (رواه مسلم).');
         if (nmd[0] === 1 && nmd[1] === 10) add(eve, 'غدًا يوم عاشوراء 🌙', 'قال ﷺ عن صيام يوم عاشوراء: «أحتسب على الله أن يكفّر السنة التي قبله» (رواه مسلم).');
         if (nmd[0] === 12 && nmd[1] === 9) add(eve, 'غدًا يوم عرفة 🕋', 'قال ﷺ عن صيام يوم عرفة: «أحتسب على الله أن يكفّر السنة التي قبله والسنة التي بعده» (رواه مسلم). وأكثِر من الدعاء: «خير الدعاء دعاء يوم عرفة».');
-        if (nmd[0] === 9 && nmd[1] === 1) add(eve, 'غدًا أول أيام رمضان 🌙', 'اللهم أهلّه علينا بالأمن والإيمان، والسلامة والإسلام. لا تنسَ نية الصيام والسحور، «تسحّروا فإن في السحور بركة» (متفق عليه).');
+        if (nmd[0] === 9 && nmd[1] === 1) add(eve, 'غدًا أول أيام رمضان 🌙', 'اللهم أهلّه علينا بالأمن والإيمان، والسلامة والإسلام. لا تنسَ نية الصيام والسحور، «تسحّروا فإن في السحور بركة» (متفق عليه).' + (ram && ram.ok ? '' : ' لو الرؤية عندك اختلفت، عدّل البداية من «رمضان» في التطبيق.'));
         if (nmd[0] === 9 && nmd[1] === 21) add(eve, 'العشر الأواخر من رمضان ✨', 'الليلة أول ليالي العشر الأواخر. قال ﷺ: «تحرّوا ليلة القدر في الوتر من العشر الأواخر» (رواه البخاري). وأكثِر من: «اللهم إنك عفو تحب العفو فاعفُ عني».');
         // صباح اليوم نفسه
         if (omd[0] === 1 && omd[1] === 1) add(morn, 'عام هجري جديد 🌙', 'كل عام وأنتم بخير. اللهم أهلّه علينا بالأمن والإيمان، والسلامة والإسلام.');
         if (omd[0] === 12 && omd[1] === 1) add(morn, 'العشر الأوائل من ذي الحجة 🕋', 'قال ﷺ: «ما من أيام العمل الصالح فيهن أحب إلى الله من هذه الأيام» يعني العشر (رواه البخاري). أكثِر من التكبير والتهليل والتحميد والصيام.');
         if (omd[0] === 12 && omd[1] === 10) add(morn, 'عيد الأضحى المبارك 🐑', 'تقبّل الله منا ومنكم. الله أكبر الله أكبر، لا إله إلا الله، والله أكبر الله أكبر، ولله الحمد.');
-        if (omd[0] === 10 && omd[1] === 1) add(morn, 'عيد الفطر المبارك 🌙', 'تقبّل الله منا ومنكم. ولا تنسَ: «من صام رمضان ثم أتبعه ستًّا من شوال كان كصيام الدهر» (رواه مسلم).');
+        if (omd[0] === 10 && omd[1] === 1) add(morn, 'عيد الفطر المبارك 🌙', (ram && !ram.ok && ram.len === 29 ? 'لو ثبت العيد عندكم اليوم: ' : '') + 'تقبّل الله منا ومنكم. ولا تنسَ: «من صام رمضان ثم أتبعه ستًّا من شوال كان كصيام الدهر» (رواه مسلم).');
         if (omd[0] === 10 && omd[1] === 2) add(eve, 'صيام ست من شوال', 'تقدر تبدأ صيام الست من شوال من بكرة، متتابعة أو متفرقة خلال الشهر. «كان كصيام الدهر» (رواه مسلم).');
-        // سحور رمضان: قبل الفجر بـ٤٥ دقيقة
-        if (st.suhoor !== false && omd[0] === 9) { var sh = ot.fajr.getTime() - 45 * 60000; if (sh > now) list.push({ t: sh, kind: 'prefajr', name: 'وقت السحور 🌙', text: 'باقي ٤٥ دقيقة على أذان الفجر. «تسحّروا فإن في السحور بركة» (متفق عليه)' }); }
       }
     }
     // منبّه واحد لكل لحظة: لو تطابق موعدان نؤخر الثاني دقيقة حتى لا يضيع
@@ -268,7 +336,7 @@
       var wd = [];
       for (var j = -1; j < 40; j++) {
         var dd = new Date(d.getFullYear(), d.getMonth(), d.getDate() + j, 12), tt = timesFor(loc, dd), hs = '';
-        try { hs = new Intl.DateTimeFormat('ar-EG-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }).format(adjD(dd)).replace(/\s*هـ$/, ''); } catch (e) {}
+        hs = hijriStr('ar-EG-u-ca-islamic-umalqura-nu-latn', dd).replace(/\s*هـ$/, '');
         wd.push({ d: dd.getFullYear() + '-' + String(dd.getMonth() + 1).padStart(2, '0') + '-' + String(dd.getDate()).padStart(2, '0'), h: hs,
           t: [tt.fajr.getTime(), tt.dhuhr.getTime(), tt.asr.getTime(), tt.maghrib.getTime(), tt.isha.getTime()] });
       }
@@ -442,7 +510,13 @@
     show: function (c) { ctx = c; autoMethod(P()); render(); autoLocate(); },
     init: function (c) { ctx = c; var p = P(), m0 = p.method; if (p.gps == null && p.place === 'موقعي الحالي') p.gps = true; autoMethod(p); if (p.method !== m0) ctx.persist(); syncAlarms(); autoLocate(); },
     sync: function (c) { ctx = c; return syncAlarms(); },
-    hijri: function (c) { if (c) ctx = c; return hijri(new Date()); },
+    // لشاشة رمضان
+    ramadan: function (c, d) { ctx = c; return ramadan(d); },
+    md: function (c, d) { ctx = c; return hijriMD(d); },
+    day: function (c, d) { ctx = c; var p = P(); return timesFor(p.lat == null ? { lat: 30.0444, lng: 31.2357, method: p.method, madhab: p.madhab } : p, noon(d)); },
+    place: function (c) { ctx = c; var p = P(); return p.lat == null ? null : (p.place || 'موقعي'); },
+    noon: noon, ymd: ymd, dayDiff: dayDiff,
+    hijri: function (c, d) { if (c) ctx = c; return hijri(d || new Date()); },
     eveningAt: function (c) { ctx = c; var p = P(); var loc = p.lat == null ? { lat: 30.0444, lng: 31.2357, method: p.method, madhab: p.madhab } : p; var now = new Date(); var t = timesFor(loc, now); var e = new Date(t.maghrib.getTime() - 15 * 60000); if (e < now) { var tm = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12); e = new Date(timesFor(loc, tm).maghrib.getTime() - 15 * 60000); } return fmt(e) + (p.lat == null ? ' (حسب توقيت القاهرة، اختر مدينتك من «المواقيت»)' : ''); },   // عند بدء التطبيق: جدّد المواقيت للمنبّه
     // آخر صلاة دخل وقتها: fajr/dhuhr/asr/maghrib/isha (قبل الفجر = عشاء أمس)
     last: function (c) {

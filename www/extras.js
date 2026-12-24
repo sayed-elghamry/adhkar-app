@@ -17,6 +17,7 @@
   function bindBack() { var b = $('exBack'); if (b) b.onclick = function () { open(null); }; }
 
   var TOOLS = [
+    ['ramadan', '🌙', 'رمضان', 'الإمساكية والأدعية والختمة ومتابعة الصيام والقضاء'],
     ['umrah', '🕋', 'دليل العمرة والحج', 'خطوة بخطوة مع الأدعية الواردة'],
     ['count', '🔄', 'عدّاد الأشواط', 'للطواف والسعي — يدوي أو تلقائي بالموقع'],
     ['salah', '✅', 'متابعة الصلوات', 'صليت؟ في جماعة؟ والصلوات الفايتة'],
@@ -431,7 +432,8 @@
   function open(t) {
     stopRq();
     cur = t; sub = null; window.scrollTo(0, 0);
-    if (t === 'umrah') renderUmrah(); else if (t === 'count') renderCount(); else if (t === 'salah') renderSalah();
+    if (t === 'ramadan' && window.Ramadan) Ramadan.show(ctx, function () { open(null); });
+    else if (t === 'umrah') renderUmrah(); else if (t === 'count') renderCount(); else if (t === 'salah') renderSalah();
     else if (t === 'asma') renderAsma(); else if (t === 'ruqyah') { sub = 'rq'; renderRuqyah(); } else if (t === 'zakat') renderZakat(); else renderMenu();
   }
   window.Extras = {

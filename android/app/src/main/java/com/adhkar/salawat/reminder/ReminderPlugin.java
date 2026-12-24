@@ -422,6 +422,28 @@ public class ReminderPlugin extends Plugin {
         call.resolve();
     }
 
+    /** يشارك صورة PNG (إمساكية رمضان) لأي تطبيق مثل واتساب. */
+    @PluginMethod
+    public void shareImage(PluginCall call) {
+        try {
+            byte[] png = android.util.Base64.decode(call.getString("data", ""), android.util.Base64.DEFAULT);
+            java.io.File dir = new java.io.File(getContext().getCacheDir(), "share");
+            dir.mkdirs();
+            java.io.File f = new java.io.File(dir, "imsakiya.png");
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(png); }
+            Uri uri = androidx.core.content.FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
+            Intent send = new Intent(Intent.ACTION_SEND)
+                .setType("image/png")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .putExtra(Intent.EXTRA_TEXT, call.getString("text", ""))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            send.setClipData(android.content.ClipData.newRawUri("", uri));
+            Intent chooser = Intent.createChooser(send, call.getString("title", ""));
+            chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            if (start(chooser)) call.resolve(); else call.reject("no app");
+        } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+    }
+
     private void openNotificationSettingsInternal() {
         Intent i;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

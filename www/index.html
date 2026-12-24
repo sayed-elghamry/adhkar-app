@@ -119,6 +119,7 @@ select{max-width:100%;min-width:0;text-overflow:ellipsis}
 <script src="adhan.umd.min.js"></script>
 <script src="muezzin.js"></script>
 <script src="prayer.js"></script>
+<script src="ramadan.js"></script>
 <script src="extras.js"></script>
 <script>
 (function(){
@@ -564,6 +565,7 @@ function renderHome(){
    (UPD?'<div class="card banner" style="background:var(--green)"><div class="row"><span>🎉 نسخة جديدة من التطبيق متاحة ('+esc(UPD.name)+')</span><button id="getUpd">تحميل</button></div></div>':'')+
    (NATIVE&&S.settings.hourly&&!setupOk()?'<div class="card banner"><div class="row"><span>لضمان وصول التذكير والهاتف مقفل، أكمل الإعداد (دقيقة واحدة).</span><button id="fixSetup">أكمل الإعداد</button></div></div>':'')+
    (NATIVE?'<div class="card" id="muteCard" style="padding:10px 14px"></div>':'')+
+   (window.Ramadan&&window.adhan?Ramadan.card(pctx()):'')+
    '<div class="card"><div class="chips" id="chips">'+COUNTER_TYPES.map(function(t){return '<button class="chip '+(t.id===cur.id?'on':'')+'" data-id="'+t.id+'">'+esc(t.s)+'</button>'}).join('')+'</div>'+
    '<div class="big">'+ring(n/target)+'<button class="tap" id="tap" aria-label="عدّ"><span class="n" id="cnt">'+ar(n)+'</span><span class="lbl">'+esc(cur.t)+'</span></button></div>'+
    (cur.m?'<div class="sub" style="text-align:center;line-height:1.8;margin:-4px 0 8px">'+esc(cur.m)+'</div>':'')+
@@ -575,15 +577,16 @@ function renderHome(){
     '<div class="row" style="justify-content:flex-start;gap:8px"><button class="ghost" id="wRead">متابعة القراءة</button><button class="ghost" id="wNew">ختمة جديدة</button></div></div>'+
    '<div class="card"><div class="ayah">﴿ إِنَّ اللَّهَ وَمَلَائِكَتَهُ يُصَلُّونَ عَلَى النَّبِيِّ ۚ يَا أَيُّهَا الَّذِينَ آمَنُوا صَلُّوا عَلَيْهِ وَسَلِّمُوا تَسْلِيمًا ﴾</div></div>'+
    (function(){var np=window.Prayer&&window.adhan?Prayer.next(pctx()):null;return '<div class="card"><div class="row"><span>'+(np?'🕌 الصلاة القادمة: <b>'+esc(np.name)+'</b> '+esc(np.time):'🕌 مواقيت الصلاة واتجاه القبلة')+'</span><button class="ghost" id="goTimes">'+(np?'المواقيت والقبلة':'اختر مدينتك')+'</button></div></div>'})()+
-   '<div class="card"><div class="row"><b>🧰 المزيد</b><button class="ghost" id="goMore">الكل</button></div><div class="chips" style="margin-top:8px">'+[['umrah','🕋 العمرة والحج'],['count','🔄 عدّاد الأشواط'],['salah','✅ صلواتي'],['asma','✨ الأسماء الحسنى'],['ruqyah','🤲 الرقية'],['zakat','💰 الزكاة']].map(function(x){return '<button class="chip" data-more="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div></div>'+
+   '<div class="card"><div class="row"><b>🧰 المزيد</b><button class="ghost" id="goMore">الكل</button></div><div class="chips" style="margin-top:8px">'+[['ramadan','🌙 رمضان'],['umrah','🕋 العمرة والحج'],['count','🔄 عدّاد الأشواط'],['salah','✅ صلواتي'],['asma','✨ الأسماء الحسنى'],['ruqyah','🤲 الرقية'],['zakat','💰 الزكاة']].map(function(x){return '<button class="chip" data-more="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div></div>'+
    '<div class="card"><div class="row"><span class="sub" id="nextTxt">'+esc(nextReminderText())+'</span><button class="ghost" id="testRem">جرّب التنبيه</button></div></div>'+
    '<div class="card"><div class="row"><span>🤍 شارك التطبيق مع أحبابك، والدال على الخير كفاعله</span><button class="pri" id="shareApp" style="flex:0 0 auto">📤 مشاركة</button></div></div>';
   if($('shareApp'))$('shareApp').onclick=shareApp;
   if($('getUpd'))$('getUpd').onclick=function(){Reminder.openUrl({url:UPD.url})};
   if($('homeChkUpd'))$('homeChkUpd').onclick=function(){var b=this;b.textContent='جارٍ التحقق…';checkUpdate(true).then(function(ok){if(!UPD&&$('homeChkUpd')){b.textContent='التحقق من التحديث';$('updTxt').textContent=ok?'· عندك أحدث نسخة ✓':'· تعذّر التحقق، اتأكد من النت'}})};
+  if($('ramCard'))Ramadan.bindCard(pctx(),go,renderHome);
   if($('muteCard'))drawMute();
   if($('fixSetup'))$('fixSetup').onclick=function(){go('settings')};
-  Array.prototype.forEach.call(view.querySelectorAll('.chip'),function(b){b.onclick=function(){S.sel=b.getAttribute('data-id');persist();renderHome()}});
+  Array.prototype.forEach.call(view.querySelectorAll('#chips .chip'),function(b){b.onclick=function(){S.sel=b.getAttribute('data-id');persist();renderHome()}});
   // الذكر المختار على المسبحة يفضل ظاهر أول الشريط بدل ما يرجع لـ«صلاة على النبي»
   (function(){var ch=$('chips'),on=ch&&ch.querySelector('.chip.on');if(on&&ch){try{ch.scrollLeft=on.offsetLeft-(ch.clientWidth-on.offsetWidth)/2}catch(e){}if(on.scrollIntoView)try{on.scrollIntoView({inline:'center',block:'nearest'})}catch(e){}}})();
   $('tap').onclick=function(){
@@ -813,7 +816,7 @@ function renderSettings(){
   function syncTimes(){if(window.Prayer&&window.adhan)Prayer.sync(pctx())}
   bind('sMorn','mAlarm',syncTimes);
   bindTlb(s,syncTimes);
-  bind('sAdhan','adhan',syncTimes);bind('sDuha','duha',syncTimes);bind('sFri','friday',syncTimes);bind('sFast','fast',syncTimes);bind('sOcc','occ',syncTimes);$('sHAdj').onchange=function(){s.hijriAdj=+this.value;persist();syncTimes();rerenderSettings()};bind('sSuhoor','suhoor',syncTimes);
+  bind('sAdhan','adhan',syncTimes);bind('sDuha','duha',syncTimes);bind('sFri','friday',syncTimes);bind('sFast','fast',syncTimes);bind('sOcc','occ',syncTimes);$('sHAdj').onchange=function(){s.hijriAdj=+this.value;delete s.ramFix;persist();syncTimes();rerenderSettings()};bind('sSuhoor','suhoor',syncTimes);
   $('sPrePr').onchange=function(){s.prePrayer=+this.value;persist();syncTimes()};
   $('sPreFajr').onchange=function(){s.preFajr=+this.value;persist();syncTimes()};
   $('sDuhaMin').onchange=function(){s.duhaMin=+this.value;persist();syncTimes()};
@@ -910,7 +913,7 @@ function checkUpdate(force){
 
 function checkOpen(){
   if(!Reminder||!Reminder.consumeOpen)return;
-  Reminder.consumeOpen().then(function(r){if(r&&r.section==='kahf'){if(tab==='times'&&window.Prayer)Prayer.leave();tab='quran';render();var c={S:S,persist:persist,view:view,R:Reminder,go:go};import('./quran.js').then(function(m){quranMod=m;m.openSurah(c,18)}).catch(function(){});return}if(r&&r.section==='quran'){if(tab==='times'&&window.Prayer)Prayer.leave();tab='quran';render();var c2={S:S,persist:persist,view:view,R:Reminder,go:go};import('./quran.js').then(function(m){quranMod=m;m.openLast(c2)}).catch(function(){});return}if(r&&r.section==='times'){tab='times';window.scrollTo(0,0);render();return}if(r&&r.section){if(tab==='times'&&window.Prayer)Prayer.leave();tab='adhkar';sec=r.section;window.scrollTo(0,0);render()}}).catch(function(){});
+  Reminder.consumeOpen().then(function(r){if(r&&r.section==='kahf'){if(tab==='times'&&window.Prayer)Prayer.leave();tab='quran';render();var c={S:S,persist:persist,view:view,R:Reminder,go:go};import('./quran.js').then(function(m){quranMod=m;m.openSurah(c,18)}).catch(function(){});return}if(r&&r.section==='quran'){if(tab==='times'&&window.Prayer)Prayer.leave();tab='quran';render();var c2={S:S,persist:persist,view:view,R:Reminder,go:go};import('./quran.js').then(function(m){quranMod=m;m.openLast(c2)}).catch(function(){});return}if(r&&r.section==='ramadan'){go('more','ramadan');return}if(r&&r.section==='times'){tab='times';window.scrollTo(0,0);render();return}if(r&&r.section){if(tab==='times'&&window.Prayer)Prayer.leave();tab='adhkar';sec=r.section;window.scrollTo(0,0);render()}}).catch(function(){});
 }
 
 /* ---------- البدء ---------- */

@@ -125,7 +125,7 @@ function trackRead(key) {
     w.days[d] = w.days[d] || [];
     if (w.days[d].indexOf(key) < 0) w.days[d].push(key);
     w.kh.pages[key] = 1;
-    const ks = Object.keys(w.days).sort(); while (ks.length > 30) delete w.days[ks.shift()];
+    const ks = Object.keys(w.days).sort(); while (ks.length > 45) delete w.days[ks.shift()];
     ctx.persist();
   }, 8000);
 }

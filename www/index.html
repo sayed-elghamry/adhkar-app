@@ -749,7 +749,7 @@ function renderSettings(){
     '<div class="sw"><span>من الساعة</span><select id="sFrom">'+hourOpts(s.from)+'</select></div>'+
     '<div class="sw"><span>إلى الساعة</span><select id="sTo">'+hourOpts(s.to)+'</select></div>'+
     (NATIVE?'<div class="sw"><span>لو شغال فيديو أو موسيقى وقت التذكير<small class="sub" style="display:block">الأذان دائمًا يوقف الفيديو مؤقتًا ويرجع بعده</small></span><select id="sDuck">'+[[0,'يوطّي صوت الفيديو بس'],[1,'يوقف الفيديو لحظة ويكمل'],[2,'إشعار بالذكر بدون صوت']].map(function(o){return '<option value="'+o[0]+'"'+(mediaMode()===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></div>':'')+
-    (NATIVE?'<div class="sw"><span>تشغيل الصوت حتى في الوضع الصامت<small class="sub" style="display:block">يُسمع على مستوى صوت المنبّه</small></span><input type="checkbox" id="sLoud" '+(s.loud?'checked':'')+'></div>':'')+
+    (NATIVE?'<div class="sw"><span>تشغيل الصوت حتى في الوضع الصامت<small class="sub" style="display:block">يُسمع على مستوى صوت المنبّه. أثناء المكالمات وتصوير الفيديو التنبيهات دائمًا صامتة</small></span><input type="checkbox" id="sLoud" '+(s.loud?'checked':'')+'></div>':'')+
     '<div class="sw"><span class="sub" id="nextTxt2">'+esc(nextReminderText())+'</span></div><div class="row" style="flex-wrap:wrap;gap:6px;justify-content:flex-start"><button class="ghost" id="testRem2">جرّب الصلاة</button><button class="ghost" id="testIst">جرّب الاستغفار</button><button class="ghost" id="testHaw">جرّب الحوقلة</button></div>'+
    '</div>';
   var mAt=s.mAt==null?360:s.mAt;

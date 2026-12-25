@@ -42,6 +42,9 @@
             android:name=".reminder.PrayerScheduler$Receiver"
             android:exported="false" />
 
+        <!-- إخفاء الإشعار بعد خروج وقته -->
+        <receiver android:name=".reminder.Expiry$Receiver" android:exported="false" />
+
         <!-- ودجت الأذكار -->
         <receiver
             android:name=".reminder.AdhkarWidget"

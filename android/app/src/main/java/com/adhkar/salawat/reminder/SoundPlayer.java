@@ -5,12 +5,16 @@ import android.content.Context;
 import android.content.res.AssetFileDescriptor;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
+import android.media.AudioRecordingConfiguration;
 import android.media.MediaPlayer;
+import android.media.MediaRecorder;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 
 import com.adhkar.salawat.R;
+
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * يشغّل صوت الصلاة على النبي ﷺ مباشرة (بدل صوت قناة الإشعار الذي تتجاهله بعض الهواتف
@@ -20,6 +24,7 @@ import com.adhkar.salawat.R;
 public final class SoundPlayer {
     private static MediaPlayer current;
     private static int currentKind = -1;
+    private static Runnable currentDone;   // ينهي صاحب الصوت الحالي لو صوت تاني قطعه
     /** الأذان شغال دلوقتي؟ (التذكير ما يقطعهوش) */
     public static synchronized boolean adhanPlaying() { return current != null && currentKind == ReminderScheduler.K_ADHAN; }
     private static AudioManager focusAm;
@@ -67,7 +72,26 @@ public final class SoundPlayer {
         return m == AudioManager.MODE_IN_CALL || m == AudioManager.MODE_IN_COMMUNICATION || m == AudioManager.MODE_RINGTONE;
     }
 
-    /** الأذان وقت المكالمة: يستنى لحد ما المكالمة تخلص (لحد ٢٠ دقيقة) وبعدين يشتغل. */
+    /**
+     * المستخدم بيصوّر فيديو أو بيسجّل صوت؟ مش محتاج أي صلاحية.
+     * نستثني التعرّف على الكلام (المساعد الصوتي) لأنه ممكن يفضل شغال طول الوقت ويكتم الأذان.
+     */
+    public static boolean recording(Context c) {
+        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        if (am == null) return false;
+        try {
+            for (AudioRecordingConfiguration r : am.getActiveRecordingConfigurations()) {
+                if (android.os.Build.VERSION.SDK_INT >= 29 && r.isClientSilenced()) continue;
+                if (r.getClientAudioSource() != MediaRecorder.AudioSource.VOICE_RECOGNITION) return true;
+            }
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    /** وقت لازم الأذان يستنى فيه: مكالمة، أو تصوير فيديو (إلا في التجربة من داخل التطبيق). */
+    private static boolean busy(Context c, boolean force) { return inCall(c) || (!force && recording(c)); }
+
+    /** الأذان وقت المكالمة أو التصوير: يستنى لحد ما يخلص (لحد ٢٠ دقيقة) وبعدين يشتغل. */
     private static final long CALL_WAIT_MAX = 20 * 60_000L;
     private static volatile int waitGen;
     private static void waitForCall(Context c, int kind, boolean force, Runnable done) {
@@ -80,14 +104,14 @@ public final class SoundPlayer {
         h.postDelayed(new Runnable() {
             @Override public void run() {
                 if (gen != waitGen) { if (wl != null && wl.isHeld()) wl.release(); done.run(); return; }   // المستخدم وقّف الأذان
-                if (inCall(c)) {
+                if (busy(c, force)) {
                     if (System.currentTimeMillis() < until) { h.postDelayed(this, 3000); return; }
                     if (wl != null && wl.isHeld()) wl.release();
-                    done.run();   // المكالمة طوّلت: يفضل الإشعار بس
+                    done.run();   // المكالمة أو التصوير طوّل: يفضل الإشعار بس
                     return;
                 }
                 if (wl != null && wl.isHeld()) wl.release();
-                // ثانيتين بعد ما المكالمة تقفل، وبعدين الأذان
+                // ثانيتين بعد ما المكالمة أو التصوير يخلص، وبعدين الأذان
                 h.postDelayed(() -> play(c, kind, force, done), 2000);
             }
         }, 3000);
@@ -109,8 +133,8 @@ public final class SoundPlayer {
         final Context c = ctx.getApplicationContext();
         final Runnable done = onDone != null ? onDone : () -> {};
         if (!force && !shouldPlay(c)) { done.run(); return; }
-        // مكالمة شغالة: المكالمة أهم. التذكير يظهر إشعار من غير صوت، والأذان يستنى لحد ما المكالمة تخلص
-        if (inCall(c)) {
+        // مكالمة أو تصوير فيديو: التذكير يظهر إشعار من غير صوت، والأذان يستنى لحد ما يخلص
+        if (busy(c, force)) {
             if (kind == ReminderScheduler.K_ADHAN) waitForCall(c, kind, force, done);
             else done.run();
             return;
@@ -130,7 +154,9 @@ public final class SoundPlayer {
             : pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "adhkar:salawat");
         final long maxMs = kind == ReminderScheduler.K_ADHAN ? 330_000L : 45_000L;
         if (wl != null) wl.acquire(maxMs + 5_000L);
+        final AtomicBoolean ended = new AtomicBoolean();
         final Runnable finish = () -> {
+            if (!ended.compareAndSet(false, true)) return;
             if (wl != null && wl.isHeld()) wl.release();
             done.run();
         };
@@ -159,16 +185,16 @@ public final class SoundPlayer {
             mp.prepare();
             requestFocus(c, kind);
             mp.start();
-            current = mp; currentKind = kind;
-            // لو جت مكالمة والصوت شغال: يقف فورًا
+            current = mp; currentKind = kind; currentDone = finish;
+            // لو جت مكالمة أو بدأ تصوير فيديو والصوت شغال: يقف فورًا
             final Handler ch = new Handler(Looper.getMainLooper());
             ch.postDelayed(new Runnable() {
                 @Override public void run() {
                     if (current != mp) return;
-                    if (inCall(c)) { stop(); finish.run(); return; }
-                    ch.postDelayed(this, 1000);
+                    if (busy(c, force)) { stop(); return; }
+                    ch.postDelayed(this, 300);
                 }
-            }, 1000);
+            }, 300);
             // أمان: أنهِ بعد ٤٠ ثانية مهما حدث (نغمتا الصباح والمساء ~٣٠ ثانية)
             new Handler(Looper.getMainLooper()).postDelayed(() -> {
                 if (wl != null && wl.isHeld()) { stop(); finish.run(); }
@@ -180,7 +206,7 @@ public final class SoundPlayer {
 
     private static synchronized void release(MediaPlayer p) {
         try { p.release(); } catch (Exception ignored) {}
-        if (current == p) { current = null; currentKind = -1; abandonFocus(); }
+        if (current == p) { current = null; currentKind = -1; currentDone = null; abandonFocus(); }
     }
 
     /** إيقاف من المستخدم: يوقف الصوت ويلغي أي أذان مستني المكالمة تخلص */
@@ -191,8 +217,10 @@ public final class SoundPlayer {
 
     private static synchronized void stopPlayer() {
         if (current != null) {
+            final Runnable done = currentDone;
             try { current.stop(); } catch (Exception ignored) {}
             release(current);
+            if (done != null) done.run();
         }
     }
 }

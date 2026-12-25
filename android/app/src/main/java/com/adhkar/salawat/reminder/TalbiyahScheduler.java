@@ -98,8 +98,9 @@ public final class TalbiyahScheduler {
             if (!ACTION.equals(i.getAction())) return;
             long due = prefs(c).getLong("tlbNext", 0L);
             boolean ok = on(c) && due != 0L && System.currentTimeMillis() - due < 2 * 60_000L;
+            Expiry.sweep(c);
             reschedule(c);
-            if (ok) PrayerScheduler.showTalbiyah(c, false, null);
+            if (ok) PrayerScheduler.showTalbiyah(c, false);
         }
     }
 }

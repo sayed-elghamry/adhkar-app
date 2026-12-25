@@ -254,6 +254,7 @@ public final class ReminderScheduler {
 
     public static void showNow(Context c, int kind, boolean forceSound, Runnable onDone) {
         ensureChannel(c);
+        final boolean quiet = Mute.on(c) || (!forceSound && SoundPlayer.recording(c));   // صامت مؤقت أو تصوير فيديو
         String[] list = kind == K_ISTIGHFAR ? ISTIGHFAR : kind == K_HAWQALA ? HAWQALA : SALAWAT;
         String text = list[new Random().nextInt(list.length)];
         Intent open = new Intent(c, MainActivity.class)
@@ -268,12 +269,14 @@ public final class ReminderScheduler {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setSilent(Mute.on(c))
-            .setVibrate(Mute.on(c) ? null : new long[]{0, 250, 150, 250})
+            .setSilent(quiet)
+            .setVibrate(quiet ? null : new long[]{0, 250, 150, 250})
             .setAutoCancel(true)
             .setContentIntent(content);
         if (!Mute.on(c)) b.addAction(0, "🔕 صامت " + Mute.minutes(c) + " د", PendingIntent.getBroadcast(c, 7462,
             new Intent(c, Mute.class).setAction(Mute.ACTION_ON), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        // يختفي مع موعد التذكير التالي
+        Expiry.apply(c, b, NOTIF_ID, System.currentTimeMillis() + clampStep(step(c)) * 60_000L);
         try {
             NotificationManagerCompat.from(c).notify(NOTIF_ID, b.build());
         } catch (SecurityException ignored) {

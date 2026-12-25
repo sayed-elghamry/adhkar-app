@@ -7,13 +7,18 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
+import android.os.SystemClock;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 
 import com.adhkar.salawat.MainActivity;
 import com.adhkar.salawat.R;
+
+import java.util.function.Supplier;
 
 /**
  * يشغّل الأصوات الطويلة (الأذان، نغمتا الصباح والمساء) كخدمة أمامية حتى لا يقطعها النظام،
@@ -24,22 +29,36 @@ public class PlaybackService extends Service {
     static final String ACTION_STOP = "com.adhkar.salawat.action.STOP_PLAY";
 
     private int notifId = 7401;
-    private Notification last;
+    /** الإشعار اللي يفضل بعد ما الصوت يخلص (من غير زر الإيقاف). */
+    private Supplier<Notification> last;
+    private int gen;          // رقم التشغيل الحالي: نهاية صوت قديم ما تقفلش الجديد
+    private long startedAt;
+    private final Handler h = new Handler(Looper.getMainLooper());
 
     /** يبدأ التشغيل؛ إن منع النظام الخدمة الأمامية يُظهر الإشعار ويشغّل الصوت مباشرة. */
-    public static void start(Context c, int kind, int notifId, String title, String text, String open, boolean force) {
+    public static void start(Context c, int kind, int notifId, String title, String text, String open, long until, boolean force) {
         Intent i = new Intent(c, PlaybackService.class).setAction(ACTION_PLAY)
             .putExtra("kind", kind).putExtra("id", notifId).putExtra("title", title)
-            .putExtra("text", text).putExtra("open", open).putExtra("force", force);
+            .putExtra("text", text).putExtra("open", open).putExtra("until", until).putExtra("force", force);
         try {
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
         } catch (Exception e) {
-            try { NotificationManagerCompat.from(c).notify(notifId, kind == ReminderScheduler.K_ADHAN ? buildAdhan(c, title, text, true) : build(c, title, text, open, false)); } catch (SecurityException ignored) {}
+            try { NotificationManagerCompat.from(c).notify(notifId, make(c, kind, notifId, title, text, open, until, force, kind == ReminderScheduler.K_ADHAN)); } catch (SecurityException ignored) {}
             SoundPlayer.play(c, kind, force, AdhanActivity::closeAll);
         }
     }
 
-    static Notification build(Context c, String title, String text, String open, boolean playing) {
+    private static Notification make(Context c, int kind, int id, String title, String text, String open, long until, boolean force, boolean playing) {
+        boolean rec = !force && SoundPlayer.recording(c);
+        NotificationCompat.Builder b = kind == ReminderScheduler.K_ADHAN ? buildAdhan(c, title, text, playing, rec) : build(c, title, text, open, playing);
+        if (rec) b.setSilent(true);
+        // المهلة على الإشعار النهائي فقط: انتهاؤها على إشعار فيه زر الإيقاف كان هيوقف أي صوت شغال
+        if (playing) Expiry.record(c, id, until);
+        else { b.setOnlyAlertOnce(true); Expiry.apply(c, b, id, until); }
+        return b.build();
+    }
+
+    private static NotificationCompat.Builder build(Context c, String title, String text, String open, boolean playing) {
         ReminderScheduler.ensureChannel(c);
         Intent oi = new Intent(c, MainActivity.class)
             .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -62,11 +81,11 @@ public class PlaybackService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             b.addAction(0, "إيقاف الصوت", stop).setDeleteIntent(stop);
         }
-        return b.build();
+        return b;
     }
 
     /** إشعار الأذان: صورة مسجد، وشاشة كاملة تظهر حتى والهاتف مقفول، وزر جرس لإيقاف الصوت. */
-    static Notification buildAdhan(Context c, String title, String text, boolean playing) {
+    private static NotificationCompat.Builder buildAdhan(Context c, String title, String text, boolean playing, boolean recording) {
         ReminderScheduler.ensureChannel(c);
         android.graphics.Bitmap pic = null;
         try {
@@ -91,51 +110,68 @@ public class PlaybackService extends Service {
             .setContentIntent(screen);
         if (pic != null) b.setLargeIcon(pic).setStyle(new NotificationCompat.BigPictureStyle().bigPicture(pic).bigLargeIcon((android.graphics.Bitmap) null).setSummaryText(text));
         if (playing) {
-            if (!Mute.on(c)) b.setFullScreenIntent(screen, true);
+            // شاشة الأذان الكاملة ما تطلعش فوق الكاميرا وقت التصوير
+            if (!Mute.on(c) && !recording) b.setFullScreenIntent(screen, true);
             PendingIntent stop = PendingIntent.getService(c, 7403,
                 new Intent(c, PlaybackService.class).setAction(ACTION_STOP),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             b.addAction(0, "🔕 إيقاف صوت الأذان", stop).setDeleteIntent(stop);
         }
-        return b.build();
+        return b;
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent == null || ACTION_STOP.equals(intent.getAction())) {
             SoundPlayer.stop();
-            finish();
+            finish(gen);
             return START_NOT_STICKY;
         }
-        int kind = intent.getIntExtra("kind", ReminderScheduler.K_SALAWAT);
-        String title = intent.getStringExtra("title"), text = intent.getStringExtra("text"), open = intent.getStringExtra("open");
+        final int kind = intent.getIntExtra("kind", ReminderScheduler.K_SALAWAT), id = intent.getIntExtra("id", 7401);
+        final String title = intent.getStringExtra("title"), text = intent.getStringExtra("text"), open = intent.getStringExtra("open");
+        final long until = intent.getLongExtra("until", System.currentTimeMillis() + Expiry.FALLBACK);
+        final boolean force = intent.getBooleanExtra("force", false);
         // الأذان شغال: ما نلمسوش، ونعرض التذكير التاني كإشعار صامت بس
         if (kind != ReminderScheduler.K_ADHAN && SoundPlayer.adhanPlaying()) {
-            int id2 = intent.getIntExtra("id", 7401);
-            try { NotificationManagerCompat.from(this).notify(id2 == notifId ? id2 + 50 : id2, build(this, title, text, open, false)); } catch (SecurityException ignored) {}
+            int id2 = id == notifId ? id + 50 : id;
+            try { NotificationManagerCompat.from(this).notify(id2, make(this, kind, id2, title, text, open, until, force, false)); } catch (SecurityException ignored) {}
             return START_NOT_STICKY;
         }
-        notifId = intent.getIntExtra("id", 7401);
-        boolean force = intent.getBooleanExtra("force", false);
-        Notification n = kind == ReminderScheduler.K_ADHAN ? buildAdhan(this, title, text, true) : build(this, title, text, open, true);
-        last = kind == ReminderScheduler.K_ADHAN ? buildAdhan(this, title, text, false) : build(this, title, text, open, false);
+        if (id != notifId) settle();   // صوت تاني لسه شغال: إشعاره يفضل ظاهر
+        final int g = ++gen;
+        notifId = id;
+        startedAt = SystemClock.elapsedRealtime();
+        last = () -> make(this, kind, id, title, text, open, until, force, false);
+        Notification n = make(this, kind, id, title, text, open, until, force, true);
         try {
-            if (Build.VERSION.SDK_INT >= 29) startForeground(notifId, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
-            else startForeground(notifId, n);
+            if (Build.VERSION.SDK_INT >= 29) startForeground(id, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+            else startForeground(id, n);
         } catch (Exception e) {
-            try { NotificationManagerCompat.from(this).notify(notifId, last); } catch (SecurityException ignored) {}
+            try { NotificationManagerCompat.from(this).notify(id, last.get()); } catch (SecurityException ignored) {}
         }
-        SoundPlayer.play(this, kind, force, this::finish);
+        SoundPlayer.play(this, kind, force, () -> finish(g));
         return START_NOT_STICKY;
     }
 
-    private void finish() {
-        AdhanActivity.closeAll();
+    /** يفصل الإشعار عن الخدمة ويبدّله بنسخة بدون زر الإيقاف. */
+    private void settle() {
+        if (last == null) return;
         try {
             if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_DETACH); else stopForeground(false);
-            // أبقِ الإشعار ظاهرًا لكن بدون زر الإيقاف
-            if (last != null) NotificationManagerCompat.from(this).notify(notifId, last);
+            NotificationManagerCompat.from(this).notify(notifId, last.get());
         } catch (Exception ignored) {}
+        last = null;
+    }
+
+    private void finish(int g) {
+        if (g != gen) return;
+        // النظام يعرض إشعار الخدمة بعد لحظة؛ لو الصوت ما اشتغلش أصلاً (وضع صامت) وبدّلناه فورًا،
+        // إشعار الخدمة ييجي بعده ويفضل معلّق بزر «إيقاف الصوت»
+        long wait = 1500 - (SystemClock.elapsedRealtime() - startedAt);
+        if (last != null && wait > 0) { h.postDelayed(() -> finish(g), wait); return; }
+        gen++;
+        AdhanActivity.closeAll();
+        settle();
         stopSelf();
     }
 

@@ -132,7 +132,7 @@
     'المدة بين كل تنبيه': 'Interval between reminders', 'كل ساعة': 'Every hour', 'من الساعة': 'From', 'إلى الساعة': 'To',
     'لو شغال فيديو أو موسيقى وقت التذكير': 'If a video or music is playing', 'الأذان دائمًا يوقف الفيديو مؤقتًا ويرجع بعده': 'The adhan always pauses the video and resumes after',
     'يوطّي صوت الفيديو بس': 'Just lower the video volume', 'يوقف الفيديو لحظة ويكمل': 'Pause the video briefly', 'إشعار بالذكر بدون صوت': 'Silent notification only',
-    'تشغيل الصوت حتى في الوضع الصامت': 'Play sound even in silent mode', 'يُسمع على مستوى صوت المنبّه': 'Plays at alarm volume',
+    'تشغيل الصوت حتى في الوضع الصامت': 'Play sound even in silent mode', 'يُسمع على مستوى صوت المنبّه. أثناء المكالمات وتصوير الفيديو التنبيهات دائمًا صامتة': 'Plays at alarm volume. Alerts always stay silent during calls and video recording',
     'جرّب الصلاة': 'Test salawat', 'جرّب الاستغفار': 'Test istighfar', 'جرّب الحوقلة': 'Test hawqala', 'تنبيه أذكار الصباح والمساء': 'Morning & evening adhkar alerts',
     'تنبيه أذكار الصباح': 'Morning adhkar alert', 'وقت تنبيه الصباح': 'Morning alert time', 'تنبيه أذكار المساء': 'Evening adhkar alert',
     'جرّب نغمة الصباح': 'Test morning tone', 'جرّب نغمة المساء': 'Test evening tone', 'الأذان والتذكيرات': 'Adhan & reminders',

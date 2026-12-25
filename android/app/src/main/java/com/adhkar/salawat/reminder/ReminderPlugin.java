@@ -29,6 +29,7 @@ public class ReminderPlugin extends Plugin {
 
     @Override
     public void load() {
+        Expiry.sweep(getContext());
         ReminderScheduler.ensureChannel(getContext());
         ReminderScheduler.reschedule(getContext());
     }
@@ -59,12 +60,12 @@ public class ReminderPlugin extends Plugin {
         int k = call.getInt("kind", 0);
         if (k == ReminderScheduler.K_ADHAN) {
             AdhanVoices.setNext(getContext(), call.getString("voice", ""));
-            PlaybackService.start(getContext(), k, 7102, "تجربة الأذان", call.getString("who", "بصوت الشيخ نصر الدين طوبار"), "", true);
+            PlaybackService.start(getContext(), k, 7102, "تجربة الأذان", call.getString("who", "بصوت الشيخ نصر الدين طوبار"), "", System.currentTimeMillis() + 10 * 60_000L, true);
         }
         else if (k == ReminderScheduler.K_TALBIYAH)
-            PrayerScheduler.showTalbiyah(getContext(), true, null);
+            PrayerScheduler.showTalbiyah(getContext(), true);
         else if (k == ReminderScheduler.K_MORNING || k == ReminderScheduler.K_EVENING)
-            PrayerScheduler.showAdhkar(getContext(), k == ReminderScheduler.K_MORNING, true, null);
+            PrayerScheduler.showAdhkar(getContext(), k == ReminderScheduler.K_MORNING, System.currentTimeMillis() + 10 * 60_000L, true);
         else ReminderScheduler.showNow(getContext(), k, true, null);
         call.resolve(status());
     }

@@ -110,25 +110,23 @@ public final class PrayerScheduler {
     }
 
     static final String TALBIYAH = "لَبَّيْكَ اللَّهُمَّ لَبَّيْكَ، لَبَّيْكَ لَا شَرِيكَ لَكَ لَبَّيْكَ، إِنَّ الْحَمْدَ وَالنِّعْمَةَ لَكَ وَالْمُلْكَ، لَا شَرِيكَ لَكَ";
-    static void showTalbiyah(Context c, boolean force, Runnable onDone) {
-        PlaybackService.start(c, ReminderScheduler.K_TALBIYAH, 7204, "لبيك اللهم لبيك 🕋", TALBIYAH, "", force);
-        if (onDone != null) onDone.run();
+    static void showTalbiyah(Context c, boolean force) {
+        // تختفي مع موعد التلبية التالي، وبحد أقصى ساعة
+        long until = System.currentTimeMillis() + Math.min(60, ReminderScheduler.prefs(c).getInt("tlbStep", 60)) * 60_000L;
+        PlaybackService.start(c, ReminderScheduler.K_TALBIYAH, 7204, "لبيك اللهم لبيك 🕋", TALBIYAH, "", until, force);
     }
 
-    static void showAdhkar(Context c, boolean morning, Runnable onDone) { showAdhkar(c, morning, false, onDone); }
-
-    static void showAdhkar(Context c, boolean morning, boolean force, Runnable onDone) {
+    static void showAdhkar(Context c, boolean morning, long until, boolean force) {
         PlaybackService.start(c, morning ? ReminderScheduler.K_MORNING : ReminderScheduler.K_EVENING, morning ? 7201 : 7202,
             morning ? "أذكار الصباح ☀" : "أذكار المساء ☾",
             morning ? "أصبحنا وأصبح الملك لله، المس هنا لقراءة أذكار الصباح" : "أمسينا وأمسى الملك لله، المس هنا لقراءة أذكار المساء",
-            morning ? "morning" : "evening", force);
-        if (onDone != null) onDone.run();
+            morning ? "morning" : "evening", until, force);
     }
 
     static final String CH_GENERAL = "general_reminders_v1";
 
     /** تذكير عام (الضحى، الجمعة، الصيام) بصوت الإشعار الافتراضي. */
-    static void showNote(Context c, int id, String title, String text, String open) {
+    static void showNote(Context c, int id, String title, String text, String open, long until) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationManager nm = c.getSystemService(NotificationManager.class);
             if (nm != null && nm.getNotificationChannel(CH_GENERAL) == null) {
@@ -151,11 +149,13 @@ public final class PrayerScheduler {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setContentIntent(content);
+        if (SoundPlayer.recording(c)) b.setSilent(true);
+        Expiry.apply(c, b, id, until);
         try { NotificationManagerCompat.from(c).notify(id, b.build()); } catch (SecurityException ignored) {}
     }
 
     /** منبّه قبل الفجر: بنغمة المنبّه في الهاتف (قناة المواقيت). */
-    static void showWake(Context c, String title, String text) {
+    static void showWake(Context c, String title, String text, long until) {
         ensureChannel(c);
         PendingIntent content = PendingIntent.getActivity(c, 2, new Intent(c, MainActivity.class)
             .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -170,17 +170,17 @@ public final class PrayerScheduler {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setContentIntent(content);
+        if (SoundPlayer.recording(c)) b.setSilent(true);
+        Expiry.apply(c, b, 7103, until);
         try { NotificationManagerCompat.from(c).notify(7103, b.build()); } catch (SecurityException ignored) {}
     }
 
-    static void show(Context c, String name) { show(c, name, "", "", false); }
-
     /** silent: المستخدم مختار الصلاة دي «صامت» → إشعار بس من غير صوت الأذان */
-    static void show(Context c, String name, String text0, String voice, boolean silent) {
+    static void show(Context c, String name, String text0, String voice, boolean silent, long until) {
         final String text = text0 == null || text0.isEmpty() ? "حيّ على الصلاة، حيّ على الفلاح" : text0;
         if (!silent && prefs(c).getBoolean("adhan", true)) {
             AdhanVoices.setNext(c, voice);
-            PlaybackService.start(c, ReminderScheduler.K_ADHAN, NOTIF, "حان الآن موعد صلاة " + name, text, "", false);
+            PlaybackService.start(c, ReminderScheduler.K_ADHAN, NOTIF, "حان الآن موعد صلاة " + name, text, "", until, false);
             return;
         }
         ensureChannel(c);
@@ -198,11 +198,12 @@ public final class PrayerScheduler {
             .setAutoCancel(true)
             .setContentIntent(content);
         // «صامت» للصلاة دي: الإشعار من غير نغمة
-        if (silent) b.setSilent(true);
+        if (silent || SoundPlayer.recording(c)) b.setSilent(true);
+        Expiry.apply(c, b, NOTIF, until);
         try { NotificationManagerCompat.from(c).notify(NOTIF, b.build()); } catch (SecurityException ignored) {}
     }
 
-    static void showLate(Context c, String name, long t) {
+    static void showLate(Context c, String name, long t, long until) {
         ensureChannel(c);
         java.util.Calendar k = java.util.Calendar.getInstance(); k.setTimeInMillis(t);
         int h = k.get(java.util.Calendar.HOUR); if (h == 0) h = 12;
@@ -217,6 +218,7 @@ public final class PrayerScheduler {
             .setSilent(true)
             .setAutoCancel(true)
             .setContentIntent(content);
+        Expiry.apply(c, b, NOTIF, until);
         try { NotificationManagerCompat.from(c).notify(NOTIF, b.build()); } catch (SecurityException ignored) {}
     }
 
@@ -224,36 +226,32 @@ public final class PrayerScheduler {
         @Override
         public void onReceive(Context c, Intent intent) {
             if (!ACTION.equals(intent.getAction())) return;
-            final PendingResult pr = goAsync();
-            boolean async = false;
             try {
+                Expiry.sweep(c);
                 JSONObject p = new JSONObject(prefs(c).getString("pending", "{}"));
-                long late = System.currentTimeMillis() - p.optLong("t", 0);
+                long now = System.currentTimeMillis(), due = p.optLong("t", 0), late = now - due;
+                // x: وقت انتهاء الإشعار تحسبه الواجهة مع المواقيت (غير موجود في مواعيد حفظتها نسخة أقدم)
+                long until = p.optLong("x", due + Expiry.FALLBACK);
                 reschedule(c);
-                String kind0 = p.optString("kind", "");
-                if (enabled(c) && late >= 20 * 60_000L && late < 3 * 3600_000L && kind0.isEmpty()) {
+                String kind = p.optString("kind", ""), name = p.optString("name", ""), text = p.optString("text", "");
+                if (!enabled(c) || until <= now) return;   // التنبيه اتأخر لحد ما وقته خرج
+                if (late >= 20 * 60_000L) {
                     // تأخر النظام في التنبيه: إشعار بدون صوت بدل ما يضيع
-                    showLate(c, p.optString("name", ""), p.optLong("t", 0));
-                } else if (enabled(c) && late < 20 * 60_000L) {
-                    String kind = p.optString("kind", "");
-                    if ("morning".equals(kind) || "evening".equals(kind)) {
-                        async = true;
-                        showAdhkar(c, "morning".equals(kind), pr::finish);
-                    } else if ("talbiyah".equals(kind)) {
-                        async = true;
-                        showTalbiyah(c, false, pr::finish);
-                    } else if ("prefajr".equals(kind)) {
-                        showWake(c, p.optString("name", ""), p.optString("text", ""));
-                    } else if ("note".equals(kind)) {
-                        showNote(c, 7500 + p.optInt("id", 0), p.optString("name", ""), p.optString("text", ""), p.optString("open", ""));
-                    } else {
-                        show(c, p.optString("name", ""), p.optString("text", ""), p.optString("voice", ""), p.optBoolean("silent", false));
-                    }
+                    if (late < 3 * 3600_000L && kind.isEmpty()) showLate(c, name, due, until);
+                } else if ("morning".equals(kind) || "evening".equals(kind)) {
+                    showAdhkar(c, "morning".equals(kind), until, false);
+                } else if ("talbiyah".equals(kind)) {
+                    showTalbiyah(c, false);
+                } else if ("prefajr".equals(kind)) {
+                    showWake(c, name, text, until);
+                } else if ("note".equals(kind)) {
+                    showNote(c, 7500 + p.optInt("id", 0), name, text, p.optString("open", ""), until);
+                } else {
+                    show(c, name, text, p.optString("voice", ""), p.optBoolean("silent", false), until);
                 }
             } catch (Exception ignored) {
                 reschedule(c);
             }
-            if (!async) pr.finish();
         }
     }
 }

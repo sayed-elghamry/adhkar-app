@@ -230,6 +230,28 @@
       if (r && r.changed) { ctx.S.settings = ctx.S.settings || {}; ctx.S.settings.adhan = !!r.adhan; ctx.persist(); }
     }).catch(function () {}).then(syncAlarms0);
   }
+  // متى ينتهي وقت كل تذكير (النوع أو رقم الملاحظة) ← أول موعد من المذكورين بعده
+  var UNTIL = {
+    morning: ['dhuhr'], evening: ['isha'], prefajr: ['fajr'],
+    1: ['dhuhr'], 2: ['maghrib'], 3: ['fajr'], 4: ['fajr'], 5: ['maghrib'], 8: ['fajr'], 9: ['maghrib'], 11: ['fajr'], 12: ['maghrib'], 13: ['sunrise']
+  };
+  /** x لكل تنبيه = الوقت الذي يختفي عنده الإشعار. الأذان (وما ليس في الجدول) ينتهي بدخول الموعد التالي. */
+  function setExpiry(list, loc, from) {
+    var marks = [];
+    for (var i = 0; i < 62; i++) {
+      var t = timesFor(loc, new Date(from.getFullYear(), from.getMonth(), from.getDate() + i, 12));
+      ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'].forEach(function (k) { marks.push({ k: k, t: t[k].getTime() }); });
+    }
+    list.forEach(function (e) {
+      var keys = UNTIL[e.kind === 'note' ? e.id : e.kind];
+      // المناسبات: تذكير المساء حتى الفجر، وتذكير الصباح حتى المغرب
+      if (e.kind === 'note' && e.id === 6) keys = new Date(e.t).getHours() >= 18 ? ['fajr'] : ['maghrib'];
+      var m = marks.find(function (b) { return b.t > e.t && (!keys || keys.indexOf(b.k) >= 0); });
+      if (m) e.x = m.t;
+      // وقت الصباح ممكن يختاره المستخدم بعد الظهر: ساعة واحدة
+      if (e.kind === 'morning' && m && m.t - e.t > 12 * 36e5) e.x = e.t + 36e5;
+    });
+  }
   function syncAlarms0() {
     var p = P(), R = ctx.R;
     var st = ctx.S.settings || {};
@@ -331,6 +353,7 @@
     // منبّه واحد لكل لحظة: لو تطابق موعدان نؤخر الثاني دقيقة حتى لا يضيع
     list.sort(function (a, b) { return a.t - b.t; });
     for (var li = 1; li < list.length; li++) if (list[li].t <= list[li - 1].t) list[li].t = list[li - 1].t + 60000;
+    setExpiry(list, loc, d);
     // بيانات ودجت المواقيت على الشاشة الرئيسية (٤٠ يومًا)
     if (R.setWidgetTimes) {
       var wd = [];

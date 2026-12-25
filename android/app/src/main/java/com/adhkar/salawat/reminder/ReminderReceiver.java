@@ -12,6 +12,7 @@ public class ReminderReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         if (!ReminderScheduler.ACTION_FIRE.equals(intent.getAction())) return;
         final PendingResult pr = goAsync();
+        Expiry.sweep(context);
         boolean shown = false;
         if (ReminderScheduler.isEnabled(context)) {
             long scheduled = ReminderScheduler.nextAt(context);

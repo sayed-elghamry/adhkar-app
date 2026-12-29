@@ -1,10 +1,9 @@
-name: Publish web app (iPhone)
+name: Publish web app (iPhone + in-app content updates)
 
 on:
   workflow_dispatch:
   push:
     branches: [ main ]
-    paths: [ 'www/**', '.github/workflows/pages.yml' ]
 
 permissions:
   contents: write
@@ -20,6 +19,7 @@ jobs:
       - uses: actions/checkout@v5
       - name: Push www to gh-pages
         run: |
+          node tools/web-manifest.mjs
           cd www
           touch .nojekyll
           git init -q -b gh-pages

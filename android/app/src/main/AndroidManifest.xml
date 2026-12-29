@@ -45,6 +45,12 @@
         <!-- إخفاء الإشعار بعد خروج وقته -->
         <receiver android:name=".reminder.Expiry$Receiver" android:exported="false" />
 
+        <!-- تنزيل المحتوى الجديد لوحده لما يكون فيه نت -->
+        <service
+            android:name=".reminder.WebUpdater$Job"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- ودجت الأذكار -->
         <receiver
             android:name=".reminder.AdhkarWidget"
@@ -144,6 +150,7 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />

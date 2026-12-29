@@ -26,6 +26,7 @@ jobs:
       - name: Install & sync
         run: |
           npm ci
+          node tools/web-manifest.mjs
           npx cap sync android
       - name: Build release AAB
         working-directory: android

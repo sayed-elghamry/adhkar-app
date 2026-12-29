@@ -605,6 +605,7 @@ function surahNames(sn) {
   for (let k = 1; k <= sn.ayahCount; k++) out.push(ayName(sn.number, k));
   return out;
 }
+window.__quranPlaying = () => !!PL.playing;
 function stopAudio() { PL.on = false; PL.cont = false; if (PL.audio) { PL.audio.pause(); } PL.playing = false; }
 function startListening(getAyahs, nextPage, key) { PL.on = true; PL.cont = true; PL.startKey = key || null; mountPlayer(getAyahs, nextPage); }
 

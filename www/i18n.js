@@ -52,7 +52,7 @@
     'متابعة القراءة': 'Continue reading', 'ختمة جديدة': 'New khatma', '🕌 الصلاة القادمة:': '🕌 Next prayer:', 'المواقيت والقبلة': 'Times & Qibla',
     '🕌 مواقيت الصلاة واتجاه القبلة': '🕌 Prayer times & Qibla direction',
     'التذكير الساعي متوقف': 'Reminders are off', 'جرّب التنبيه': 'Test reminder', 'تحميل': 'Download',
-    'نسخة جديدة من التطبيق متاحة': 'A new version is available', 'أكمل الإعداد': 'Finish setup',
+    'نسخة جديدة من التطبيق متاحة': 'A new version is available', 'تحديث': 'Update', '✨ فيه إضافات جديدة نزلت وجاهزة': '✨ New content downloaded and ready', 'افتحها': 'Open', 'افتح الإضافات الجديدة': 'Open new content', 'تثبيت النسخة الجديدة': 'Install new version', 'جارٍ التنزيل…': 'Downloading…', 'جارٍ التثبيت…': 'Installing…', 'أكمل الإعداد': 'Finish setup',
     'لضمان وصول التذكير والهاتف مقفل، أكمل الإعداد (دقيقة واحدة).': 'To get reminders while the phone is locked, finish setup (1 minute).',
     // الأذكار
     '☀ الصباح': '☀ Morning', '☾ المساء': '☾ Evening', '◈ بعد الصلاة': '◈ After prayer', '☽ النوم': '☽ Sleep', '✧ الاستيقاظ': '✧ Waking',
@@ -195,6 +195,8 @@
     [/^أتممت (.+)$/, function (m, n) { return 'You completed ' + tx(n); }],
     [/^موقعي \(قرب (.+) · (\d+) كم\)$/, 'My location (near $1 · $2 km)'],
     [/^أدر الهاتف (يمينًا|يسارًا) (\d+)°$/, function (m, d, n) { return 'Turn the phone ' + (d === 'يمينًا' ? 'right' : 'left') + ' ' + n + '°'; }],
+    [/^آخر تحديث للمحتوى: (.+) · بينزل لوحده لما يكون فيه نت$/, 'Content last updated: $1 · downloads by itself when online'],
+    [/^🎉 نسخة جديدة من التطبيق متاحة \(نسخة (\d+)\)$/, '🎉 A new version is available ($1)'],
     [/^هتقفل لوحدها يوم (.+)$/, 'Turns off by itself on $1'],
     [/^🔕 صوت التطبيق مكتوم (\d+) دقايق$/, '🔕 App sound muted for $1 min'],
     [/^محسوب بتقويم أم القرى \(مكة\)\. لو رؤية الهلال عندك مختلفة عدّله يوم أو يومين\. اليوم: (.+)$/, 'Calculated with the Umm al-Qura calendar (Makkah). If the moon sighting differs where you are, adjust by a day or two. Today: $1'],

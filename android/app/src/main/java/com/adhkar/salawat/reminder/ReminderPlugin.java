@@ -32,6 +32,80 @@ public class ReminderPlugin extends Plugin {
         Expiry.sweep(getContext());
         ReminderScheduler.ensureChannel(getContext());
         ReminderScheduler.reschedule(getContext());
+        WebUpdater.schedule(getContext());
+        watchWeb();
+    }
+
+    private final android.os.Handler webHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+
+    /** لو المحتوى المنزّل ما فتحش خلال ٢٠ ثانية والتطبيق قدام المستخدم: ارجع للنسخة المدمجة فورًا. */
+    private void watchWeb() {
+        webHandler.removeCallbacksAndMessages(null);
+        if (WebUpdater.confirmed(getContext())) return;
+        webHandler.postDelayed(() -> {
+            if (WebUpdater.confirmed(getContext()) || !getActivity().hasWindowFocus()) return;
+            WebUpdater.reject(getContext());
+            getBridge().setServerAssetPath("public");
+        }, 20_000L);
+    }
+
+    @Override
+    protected void handleOnDestroy() { webHandler.removeCallbacksAndMessages(null); }
+
+    /** الواجهة تنادي عليها بعد ما تفتح سليمة. */
+    @PluginMethod
+    public void webReady(PluginCall call) {
+        WebUpdater.confirm(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void webCheck(PluginCall call) {
+        new Thread(() -> {
+            try {
+                JSObject r = new JSObject();
+                r.put("state", WebUpdater.check(getContext()));
+                call.resolve(r);
+            } catch (Exception e) { call.reject("net"); }
+        }, "web-check").start();
+    }
+
+    /** يفتح المحتوى الجديد اللي نزل. */
+    @PluginMethod
+    public void webApply(PluginCall call) {
+        String path = WebUpdater.pathForStart(getContext());
+        call.resolve();
+        if (path == null) return;
+        getActivity().runOnUiThread(() -> {
+            getBridge().getWebView().clearCache(true);
+            getBridge().setServerBasePath(path);
+            watchWeb();
+        });
+    }
+
+    /** ينزّل نسخة التطبيق الجديدة ويثبّتها (نسخة الـAPK المباشرة فقط). */
+    @PluginMethod
+    public void apkInstall(PluginCall call) {
+        Context c = getContext();
+        if (isPlay(c)) { call.reject("play"); return; }
+        if (Build.VERSION.SDK_INT >= 26 && !c.getPackageManager().canRequestPackageInstalls()) {
+            boolean ok = start(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + c.getPackageName())));
+            if (!ok) { call.reject("perm"); return; }
+            JSObject r = new JSObject();
+            r.put("state", "perm");
+            call.resolve(r);
+            return;
+        }
+        ApkUpdater.start(c, call.getString("tag", ""));
+        apkStatus(call);
+    }
+
+    @PluginMethod
+    public void apkStatus(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("state", ApkUpdater.state());
+        r.put("pct", ApkUpdater.pct());
+        call.resolve(r);
     }
 
     @PluginMethod
@@ -489,6 +563,7 @@ public class ReminderPlugin extends Plugin {
         r.put("sdk", Build.VERSION.SDK_INT);
         r.put("canDrawOverlays", BubbleService.canDraw(c));
         r.put("play", isPlay(c));
+        r.put("webV", WebUpdater.current(c));
         try {
             android.content.pm.PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
             r.put("versionCode", Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode);

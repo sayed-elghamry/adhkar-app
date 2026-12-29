@@ -562,7 +562,8 @@ function renderHome(){
   var kd=0;for(var kk in w.kh.pages)if(kk.charAt(0)===ed)kd++;
   view.innerHTML=
    (hj?'<div style="text-align:center;color:var(--muted);margin:-4px 0 8px">'+esc(hj)+'</div>':'')+
-   (UPD?'<div class="card banner" style="background:var(--green)"><div class="row"><span>🎉 نسخة جديدة من التطبيق متاحة ('+esc(UPD.name)+')</span><button id="getUpd">تحميل</button></div></div>':'')+
+   (UPD?'<div class="card banner" style="background:var(--green)"><div class="row"><span>🎉 نسخة جديدة من التطبيق متاحة ('+esc(UPD.name)+')</span><button id="getUpd">تحديث</button></div></div>':'')+
+   (!UPD&&WEB_NEW?'<div class="card banner" style="background:var(--green)"><div class="row"><span>✨ فيه إضافات جديدة نزلت وجاهزة</span><button id="webApply">افتحها</button></div></div>':'')+
    (NATIVE&&S.settings.hourly&&!setupOk()?'<div class="card banner"><div class="row"><span>لضمان وصول التذكير والهاتف مقفل، أكمل الإعداد (دقيقة واحدة).</span><button id="fixSetup">أكمل الإعداد</button></div></div>':'')+
    (NATIVE?'<div class="card" id="muteCard" style="padding:10px 14px"></div>':'')+
    (window.Ramadan&&window.adhan?Ramadan.card(pctx()):'')+
@@ -581,7 +582,8 @@ function renderHome(){
    '<div class="card"><div class="row"><span class="sub" id="nextTxt">'+esc(nextReminderText())+'</span><button class="ghost" id="testRem">جرّب التنبيه</button></div></div>'+
    '<div class="card"><div class="row"><span>🤍 شارك التطبيق مع أحبابك، والدال على الخير كفاعله</span><button class="pri" id="shareApp" style="flex:0 0 auto">📤 مشاركة</button></div></div>';
   if($('shareApp'))$('shareApp').onclick=shareApp;
-  if($('getUpd'))$('getUpd').onclick=function(){Reminder.openUrl({url:UPD.url})};
+  if($('getUpd'))$('getUpd').onclick=function(){installApk(this)};
+  if($('webApply'))$('webApply').onclick=webApply;
   if($('homeChkUpd'))$('homeChkUpd').onclick=function(){var b=this;b.textContent='جارٍ التحقق…';checkUpdate(true).then(function(ok){if(!UPD&&$('homeChkUpd')){b.textContent='التحقق من التحديث';$('updTxt').textContent=ok?'· عندك أحدث نسخة ✓':'· تعذّر التحقق، اتأكد من النت'}})};
   if($('ramCard'))Ramadan.bindCard(pctx(),go,renderHome);
   if($('muteCard'))drawMute();
@@ -802,7 +804,7 @@ function renderSettings(){
     (NATIVE?'':'<div class="sw"><span>إشعارات المتصفح (إن سمح بها)</span><input type="checkbox" id="sNotif" '+(s.notif?'checked':'')+'></div>')+
    '</div>'+
    (NATIVE?'':'<div class="card sub" style="line-height:1.9"><b style="color:var(--ink)">ملاحظة</b><br>في المتصفح يعمل التنبيه ما دامت الصفحة مفتوحة. ثبّت تطبيق أندرويد ليصلك والهاتف مقفل.</div>')+
-   (NATIVE&&NS&&NS.versionName?'<div class="card"><div class="row"><span>إصدار التطبيق: '+esc(NS.versionName)+'</span>'+(NS.play?'':'<button class="ghost" id="chkUpd">'+(UPD?'تحميل النسخة الجديدة':'التحقق من التحديث')+'</button>')+'</div><div class="row"><a href="https://sayed-elghamry.github.io/adhkar-app/privacy.html" target="_blank" rel="noopener" style="color:inherit">سياسة الخصوصية</a><button class="ghost" id="shareApp2">مشاركة التطبيق</button></div></div>':'')+
+   (NATIVE&&NS&&NS.versionName?'<div class="card"><div class="row"><span>إصدار التطبيق: '+esc(NS.versionName)+'</span><button class="ghost" id="chkUpd">'+(UPD?'تثبيت النسخة الجديدة':WEB_NEW?'افتح الإضافات الجديدة':'التحقق من التحديث')+'</button></div>'+(NS.webV?'<div class="sub">آخر تحديث للمحتوى: '+esc(webDate(NS.webV))+' · بينزل لوحده لما يكون فيه نت</div>':'')+'<div class="row"><a href="https://sayed-elghamry.github.io/adhkar-app/privacy.html" target="_blank" rel="noopener" style="color:inherit">سياسة الخصوصية</a><button class="ghost" id="shareApp2">مشاركة التطبيق</button></div></div>':'')+
    displaySettingsHtml()+
    '<div class="card"><div class="row"><span>مسح بيانات العدّاد</span><button class="ghost" id="wipe">مسح</button></div></div>';
   view.innerHTML=html;
@@ -843,9 +845,10 @@ function renderSettings(){
     $('openAuto').onclick=function(){Reminder.openAutostart().catch(function(){})};
     if($('shareApp2'))$('shareApp2').onclick=shareApp;
     if($('chkUpd'))$('chkUpd').onclick=function(){
-      if(UPD){Reminder.openUrl({url:UPD.url});return}
+      if(UPD){installApk(this);return}
+      if(WEB_NEW){webApply();return}
       var b=this;b.textContent='جارٍ التحقق…';
-      checkUpdate(true).then(function(ok){if(UPD)rerenderSettings();else b.textContent=ok?'لديك أحدث نسخة ✓':'تعذّر التحقق، اتأكد من النت'});
+      checkUpdate(true).then(function(ok){if(UPD||WEB_NEW)rerenderSettings();else b.textContent=ok?'لديك أحدث نسخة ✓':'تعذّر التحقق، اتأكد من النت'});
     };
     $('openNotifSet').onclick=function(){Reminder.openNotificationSettings().catch(function(){})};
   }else{
@@ -880,11 +883,58 @@ function shareApp(){
   try{navigator.clipboard.writeText(text).then(function(){alert('تم نسخ رابط التطبيق، الصقه في أي محادثة')})}catch(e){prompt('انسخ الرابط:',text)}
 }
 
-/* ---------- التحقق من وجود نسخة جديدة (مرة يوميًا) ---------- */
+/* ---------- التحقق من وجود نسخة جديدة ---------- */
 var UPD=null, UPD_CHECKED=false, RELEASES='https://api.github.com/repos/sayed-elghamry/adhkar-app/releases/latest';
+/* المحتوى الجديد (واجهة وأذكار) بينزل لوحده من غير تثبيت. النسخة الكاملة (APK) محتاجينها بس لو الجزء الأصلي اتغيّر. */
+var WEB_NEW=false, HID_AT=0, TOUCHED=false, BOOT_AT=Date.now(), CHECKING=null;
+document.addEventListener('pointerdown',function(){TOUCHED=true},true);
+function webDate(v){try{return new Intl.DateTimeFormat(window.LANG==='en'?'en-GB':'ar-EG',{day:'numeric',month:'long',hour:'numeric',minute:'2-digit'}).format(new Date(v*1000))}catch(e){return ''}}
+function webApply(){if(Reminder&&Reminder.webApply)Reminder.webApply().catch(function(){})}
+// الفتح التلقائي بس لو مش هنقطع عليه حاجة: على الرئيسية ومفيش تلاوة شغالة
+function webCalm(){return WEB_NEW&&tab==='home'&&!document.hidden&&!(window.__quranPlaying&&window.__quranPlaying())}
 function checkUpdate(force){
+  if(CHECKING)return CHECKING;
+  CHECKING=checkAny(force).then(function(r){CHECKING=null;return r},function(){CHECKING=null;return false});
+  return CHECKING;
+}
+function checkAny(force){
+  if(!NATIVE||!NS)return Promise.resolve(false);
+  if(!Reminder||!Reminder.webCheck)return checkApk(force);
+  if(!force&&Date.now()-(+(sGet('web.last')||0))<60e3&&!WEB_NEW)return Promise.resolve(true);
+  return Reminder.webCheck().then(function(r){
+    if(r.state==='off'||r.state==='native')return checkApk(force);
+    sSet('web.last',String(Date.now()));
+    UPD=null;save('upd.info',null);
+    WEB_NEW=r.state==='ready';
+    if(WEB_NEW){
+      if(webCalm()&&!TOUCHED&&Date.now()-BOOT_AT<15e3)webApply();
+      else if(tab==='home')renderHome();
+    }
+    return true;
+  }).catch(function(){return false});
+}
+/* تثبيت النسخة الكاملة من جوه التطبيق، ولو ما نفعش نفتح رابط التحميل */
+var APK_WAIT=false;
+function installApk(b){
+  var u=UPD;if(!u)return;
+  function web(){b.disabled=false;b.textContent='تحديث';Reminder.openUrl({url:u.url})}
+  if(!Reminder.apkInstall||!u.tag){web();return}
+  b.disabled=true;b.textContent='جارٍ التنزيل…';
+  Reminder.apkInstall({tag:u.tag}).then(function(r){
+    if(r.state==='perm'){APK_WAIT=true;b.disabled=false;b.textContent='تحديث';return}
+    var t=setInterval(function(){
+      Reminder.apkStatus().then(function(q){
+        if(q.state==='down')b.textContent=ar(q.pct)+'٪';
+        else if(q.state==='install')b.textContent='جارٍ التثبيت…';
+        else{clearInterval(t);if(q.state==='error')web();else{b.disabled=false;b.textContent='تحديث'}}
+        if(!document.body.contains(b))clearInterval(t);
+      }).catch(function(){clearInterval(t);web()});
+    },700);
+  }).catch(web);
+}
+function checkApk(force){
   // يرجّع وعد: true = اتحققنا، false = ما قدرناش (نت أو GitHub)
-  if(!NATIVE||!NS||!NS.versionCode||NS.play)return Promise.resolve(false); // نسخة جوجل بلاي تتحدّث من المتجر فقط
+  if(!NATIVE||!NS||!NS.versionCode||NS.play)return Promise.resolve(!!(NS&&NS.play)); // نسخة جوجل بلاي تتحدّث من المتجر فقط
   var last=+(sGet('upd.last')||0);
   var cached=load('upd.info',null);
   function apply(info){
@@ -901,12 +951,12 @@ function checkUpdate(force){
       if(!j||!j.tag_name)return false;
       var m=/(\d+)$/.exec(j.tag_name);if(!m)return false;
       var a=(j.assets||[]).filter(function(x){return /\.apk$/.test(x.name)})[0];
-      return got({n:+m[1],name:j.name||j.tag_name,url:a?a.browser_download_url:j.html_url});
+      return got({n:+m[1],tag:j.tag_name,name:j.name||j.tag_name,url:a?a.browser_download_url:j.html_url});
     });
   }
   // الأول من صفحة Releases (مالهاش حد طلبات)، ولو فشلت نجرب الـAPI
   var p=Reminder&&Reminder.latestRelease?Reminder.latestRelease().then(function(r){
-    return got({n:r.n,name:'نسخة '+r.n,url:'https://github.com/sayed-elghamry/adhkar-app/releases/download/'+r.tag+'/adhkar.apk'});
+    return got({n:r.n,tag:r.tag,name:'نسخة '+r.n,url:'https://github.com/sayed-elghamry/adhkar-app/releases/download/'+r.tag+'/adhkar.apk'});
   }).catch(viaApi):viaApi();
   return p.catch(function(){apply(cached);return false});
 }
@@ -919,6 +969,7 @@ function checkOpen(){
 /* ---------- البدء ---------- */
 render();tick();
 if(NATIVE){
+  if(Reminder&&Reminder.webReady)Reminder.webReady().catch(function(){}); // المحتوى المنزّل اشتغل سليم
   syncNative().then(function(){
     if(window.Prayer&&window.adhan){try{Prayer.init(pctx())}catch(e){}}
     return syncDisplay();
@@ -926,7 +977,13 @@ if(NATIVE){
     render();
     checkOpen();
     checkUpdate(false);
-    document.addEventListener('visibilitychange',function(){if(!document.hidden)checkUpdate(false)});
+    document.addEventListener('visibilitychange',function(){
+      if(document.hidden){HID_AT=Date.now();return}
+      if(APK_WAIT){APK_WAIT=false;if(UPD&&$('getUpd')){installApk($('getUpd'));return}}
+      if(webCalm()&&Date.now()-HID_AT>60e3){webApply();return}
+      checkUpdate(false);
+    });
+    window.addEventListener('online',function(){setTimeout(function(){checkUpdate(false)},2000)});
     // أول تشغيل: اطلب إذن الإشعارات مباشرة
     if(NS&&!NS.notifications&&!S.askedNotif){
       S.askedNotif=true;persist();

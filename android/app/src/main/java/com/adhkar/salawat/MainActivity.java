@@ -4,7 +4,9 @@ import android.content.Intent;
 import android.os.Bundle;
 
 import com.adhkar.salawat.reminder.ReminderPlugin;
+import com.adhkar.salawat.reminder.WebUpdater;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.ServerPath;
 
 public class MainActivity extends BridgeActivity {
     public static final String EXTRA_OPEN = "openSection";
@@ -12,6 +14,9 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ReminderPlugin.class);
+        // آخر محتوى نزل من الإنترنت (لو موجود وسليم)، وإلا النسخة المدمجة في التطبيق
+        String web = WebUpdater.pathForStart(this);
+        if (web != null) bridgeBuilder.setServerPath(new ServerPath(ServerPath.PathType.BASE_PATH, web));
         super.onCreate(savedInstanceState);
         remember(getIntent());
         // زر الرجوع: نسأل الواجهة أولاً (المصحف ← الفهرس ← الرئيسية)، وفي الرئيسية نخفي التطبيق بدل إغلاقه

@@ -74,6 +74,7 @@
     // المصحف
     'مصحف المدينة': 'Madina Mushaf', 'مصحف الشمرلي': 'Shamarly Mushaf', 'المصحف الشريف': 'The Holy Quran', 'السور': 'Surahs', 'الأجزاء': 'Juz',
     'العلامات': 'Bookmarks', 'المظهر': 'Theme', '→ التالية': '← Next', 'السابقة ←': 'Previous →', '📖 تفسير': '📖 Tafsir', 'علامة': 'Bookmark',
+    '🎤 سمّع الصفحة بصوتك': '🎤 Recite this page from memory', '💡 كلمة': '💡 Hint', '👁 اكشف الآية': '👁 Show ayah', '↺ من الأول': '↺ Restart', 'صح': 'Correct', 'غلط': 'Mistake', 'كلمة ناقصة': 'Missed word', 'اضغط الميكروفون وابدأ التلاوة، والآية تظهر بعد ما تقولها': 'Tap the mic and recite; each ayah appears after you say it',
     '☰ الفهرس': '☰ Index', '⌂ الرئيسية': '⌂ Home', '📖 التفسير': '📖 Tafsir', '🔊 استماع': '🔊 Listen', 'بلا إنترنت': 'Offline',
     'اختر الجزء': 'Choose a juz', 'متابعة القراءة والعلامات المرجعية': 'Continue reading & bookmarks',
     'اختر علامة للانتقال إليها أو اضغط مطولاً لتسميتها أو مسحها': 'Tap a bookmark to open it, or long-press to rename or clear it',

@@ -71,6 +71,7 @@ cd android
   - غيّر `appId` (حاليًا `com.adhkar.salawat`) قبل أول نشر إن أردت معرّفًا آخر، لأنه لا يتغير بعد النشر.
 
 ## المصادر
+- التعرف على التلاوة في «سمّع بصوتك»: نموذج [quran-asr-tiny](https://huggingface.co/Abdou/quran-asr-tiny) (MIT) عبر onnxruntime-web (MIT)، في مجلد `asr/`: يُنشر مع صفحة الويب وينزل على الموبايل عند أول استخدام فقط، ويعمل على الجهاز نفسه.
 - نص المصحف وخطه: مجمع الملك فهد لطباعة المصحف الشريف (UthmanicHafs v3)، عبر حزمة [@quran.ws/text](https://github.com/quran-ws/quran-text) بترخيص CC BY 4.0.
 
 ## رمضان (`www/ramadan.js`)

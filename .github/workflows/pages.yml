@@ -20,6 +20,7 @@ jobs:
       - name: Push www to gh-pages
         run: |
           node tools/web-manifest.mjs
+          cp -r asr www/asr   # ملف التعرف على التلاوة: ينزل عند الطلب فقط، مش جزء من التطبيق ولا من التحديث التلقائي
           cd www
           touch .nojekyll
           git init -q -b gh-pages

@@ -1,6 +1,7 @@
 // المصحف الشريف: نص مجمع الملك فهد (رواية حفص، ترقيم صفحات مصحف المدينة ٦٠٤ صفحة)
 // يُحمَّل عند فتح تبويب المصحف فقط.
 import { Mushaf, Span } from './quran/quran-text.js';
+import * as Recite from './recite.js';
 
 const AR = (n) => (window.I18N ? window.I18N.digits(n) : String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -209,7 +210,9 @@ function renderPage(m) {
       '<button class="q-btn" id="qListen">🔊</button>' +
       '<button class="q-btn" id="qGo">انتقال</button>' +
       '<button class="q-btn" id="qPrev">السابقة ←</button>' +
-    '</div>';
+    '</div>' +
+    '<button class="pri" id="qTasm" style="width:100%;margin-top:8px;padding:13px;font-size:16px">🎤 سمّع الصفحة بصوتك</button>';
+  document.getElementById('qTasm').onclick = () => tasmi('madina');
   const pg = document.getElementById('qPage');
   fitFont(pg);
   window.onresize = () => { const e = document.getElementById('qPage'); if (e) fitFont(e); };
@@ -583,6 +586,7 @@ function hifzSheet(draw) {
     [1, 3, 5, 7, 10, 20].map((n) => '<button class="' + (n === rep ? 'pri' : 'ghost') + '" data-rep="' + n + '">' + (n === 1 ? 'مرة واحدة' : AR(n) + ' مرات') + '</button>').join('') + '</div>' +
     '<label class="sw" style="cursor:pointer"><span>كرر الصفحة كلها بدل ما ينتقل للي بعدها</span><input type="checkbox" id="hzLoop" ' + (q.loopPage ? 'checked' : '') + '></label>' +
     '<label class="sw" style="cursor:pointer"><span>إخفاء الآيات للتسميع (مصحف المدينة)<small class="sub" style="display:block">المس الآية عشان تكشفها</small></span><input type="checkbox" id="hzHide" ' + (q.hide ? 'checked' : '') + '></label>' +
+    '<div class="sub" style="margin-top:8px">عايز التطبيق يسمعك هو ويصحح لك؟ اقفل الاستماع واضغط «🎤 سمّع الصفحة بصوتك» تحت الصفحة.</div>' +
     '<div class="row" style="margin-top:10px"><button class="ghost" id="hzX">تمام</button></div>');
   el.querySelectorAll('[data-rep]').forEach((b) => b.onclick = () => { q.rep = +b.dataset.rep; PL.repLeft = Math.min(PL.repLeft || 0, q.rep - 1); ctx.persist(); el.remove(); draw(); hifzSheet(draw); });
   el.querySelector('#hzLoop').onchange = (e) => { q.loopPage = e.target.checked; ctx.persist(); };
@@ -818,6 +822,7 @@ function renderSham() {
         '<button class="q-btn" id="qZin" aria-label="تكبير">＋</button>' +
         '<button class="q-btn" id="qPrev">السابقة ←</button>' +
       '</div>' +
+      (leaf >= 1 ? '<button class="pri" id="qTasm" style="width:100%;margin-top:8px;padding:12px">🎤 سمّع الصفحة بصوتك</button>' : '') +
       '<div class="sub" style="text-align:center;margin-top:6px">المس الصفحة مرة لإظهار/إخفاء الأزرار، ومرتين للتكبير، واسحب يمينًا أو يسارًا للتقليب</div>' +
     '</div>';
   const img = document.getElementById('shImg'), msg = document.getElementById('shMsg');
@@ -886,6 +891,7 @@ function renderSham() {
     if (stage === 0 && !isRemote(img.src)) { img.src = shUrl(leaf, wLow); return; }   // الصفحة غير محفوظة بعد
     if (stage <= 1) { img.src = shUrl(leaf, 0); return; }
     if (stage === 2 && useQa(leaf)) { img.src = archUrl(leaf, 900); return; }   // احتياطي: النسخة الأخرى
+    if (!msg.isConnected) return;
     msg.innerHTML = 'تعذّر تحميل الصفحة. تأكد من الاتصال بالإنترنت.<br><button class="q-btn" id="shRetry" style="margin-top:8px">إعادة المحاولة</button> <button class="q-btn" id="shWeb" style="margin-top:8px">فتح في المتصفح</button>';
     document.getElementById('shRetry').onclick = () => renderSham();
     document.getElementById('shWeb').onclick = () => {
@@ -918,6 +924,7 @@ function renderSham() {
     bindThemes(el, () => { el.remove(); renderSham(); });
   };
   document.getElementById('qTaf').onclick = () => showTafsir(shAyahs(leaf), 'ص ' + AR(pageNo));
+  if (leaf >= 1) document.getElementById('qTasm').onclick = () => tasmi('sham');
   const sAy = () => shAyahs(leaf), sNext = () => { if (leaf + 1 < SH_LEAVES) { sh.leaf = leaf + 1; renderSham(); window.scrollTo(0, 0); } else stopAudio(); };
   document.getElementById('qListen').onclick = () => { shCtl = false; const e = document.getElementById('shCtl'); if (e) e.classList.remove('on'); startListening(sAy, sNext); };
   mountPlayer(sAy, sNext);
@@ -992,11 +999,35 @@ function renderSham() {
   });
 }
 
+// التسميع بصوت المستخدم. الشمرلي صور لا نكتب عليها: نفس آيات الصفحة تظهر نصًا، وبعدها صفحة الشمرلي كما هي
+let tasmEd = 'madina', tasmAudio = null;
+function tasmi(ed) {
+  const sham = ed === 'sham', leaf = SH().leaf, n = Q().page;
+  const ayahs = sham ? shAyahs(leaf) : M.page(n).ayahs; if (!ayahs.length) return;
+  stopAudio(); clearTimeout(readTimer); tasmEd = ed; mode = 'tasmi';
+  document.body.classList.remove('reading'); window.onresize = null;
+  const back = () => { mode = sham ? 'sham' : 'page'; render(); window.scrollTo(0, 0); };
+  const last = sham ? SH_PS.length : M.pageCount;
+  Recite.open({
+    ctx, M, ayahs, lines: sham ? null : M.page(n).lines, center: !sham && n <= 2, zoom: mz(), theme: shTheme(),
+    title: sham ? 'صفحة الشمرلي' : 'الصفحة', key: (sham ? 's' : 'm') + (sham ? leaf : n),
+    sub: 'ص ' + AR(sham ? shPrinted(leaf) : n) + ' · ' + [...new Set(ayahs.map((a) => a.surah.nameAr))].join(' · '),
+    onExit: back, onSee: sham ? back : null,
+    onNext: (sham ? leaf : n) < last ? () => { if (sham) SH().leaf = leaf + 1; else Q().page = n + 1; ctx.persist(); tasmi(ed); } : null,
+    h: { AR, esc, sheet, fitFont, BASMALAH,
+      quiet: () => { if (tasmAudio) tasmAudio.pause(); },
+      listen: (a) => { if (!tasmAudio) tasmAudio = new Audio(); const nm = ayName(a.surah.number, a.number); tasmAudio.src = ayUrl(nm); tasmAudio.play().catch(() => {}); } }
+  });
+}
+function closeSheets() { document.querySelectorAll('.sh-sheet').forEach((e) => (e._close ? e._close() : e.remove())); }
+
 function render() {
   if (!M) return;
+  Recite.close(); if (tasmAudio) tasmAudio.pause();
   if (mode === 'index') stopAudio();
+  if (mode === 'tasmi') mode = tasmEd === 'sham' ? 'sham' : 'page';
   if (mode !== 'sham') document.body.classList.remove('reading');
-  document.querySelectorAll('.sh-sheet').forEach((e) => e.remove());
+  closeSheets();
   if (mode === 'page') renderPage(M);
   else if (mode === 'sham') renderSham();
   else renderIndex(M);
@@ -1016,7 +1047,8 @@ export function show(c) {
 /** زر الرجوع في الهاتف: من صفحة القراءة إلى الفهرس. يرجع true إن تعامل معه. */
 export function back() {
   const sh = document.querySelector('.sh-sheet');
-  if (sh) { sh.remove(); return true; }
+  if (sh) { if (sh._close) sh._close(); else sh.remove(); return true; }
+  if (mode === 'tasmi') { render(); window.scrollTo(0, 0); return true; }
   if (mode !== 'index') { stopAudio(); document.body.classList.remove('reading'); mode = 'index'; render(); window.scrollTo(0, 0); return true; }
   return false;
 }
